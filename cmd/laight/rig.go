@@ -215,7 +215,7 @@ func cmdEngine(args []string, stdout, stderr io.Writer) int {
 	}
 	if r.Status == state.Starting {
 		state.Update(home, id, func(r *state.Run) error { r.Status = state.Running; return nil })
-		data := map[string]any{"workflow": r.Workflow, "repo": r.Repo}
+		data := map[string]any{"workflow": r.Workflow, "repo": r.Repo, "format": r.Format}
 		if r.RerunOf != "" {
 			data["rerun_of"] = r.RerunOf
 		}

@@ -8,6 +8,10 @@ All notable changes to laight are documented here. The format follows
 
 ### Added
 
+- **Versioned run format** (#109): `run.json` and the `run.started` event carry the run format
+  (`format: 1`). A laight that meets a run in a format it doesn't read (one a newer laight
+  wrote) refuses it with a message naming both, instead of misreading it or rewriting it: `laight
+  abort`, `laight run --from-failed` and the rest. Runs from earlier builds read as format 1.
 - **Rerun from failed** (#66): `laight run --from-failed <run>` goes on from where a failed or
   aborted run stopped, with the workflow as it is now (fix the cause first). It keeps the
   outputs of the steps that finished, the hop count, and each seat's worktree and Claude
