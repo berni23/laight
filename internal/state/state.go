@@ -15,6 +15,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -32,8 +33,27 @@ const (
 	Aborted   = "aborted"
 )
 
+// Format is the run format this laight writes and reads: run.json, events.jsonl and the files
+// beside them. Bump it when an older laight would misread a run, or lose part of it by rewriting
+// run.json (a new field it doesn't know counts), and teach Load the formats it still reads.
+const Format = 1
+
+// FormatError is a run written in a format this laight doesn't read.
+type FormatError struct {
+	ID     string
+	Format int
+}
+
+func (e *FormatError) Error() string {
+	if e.Format > Format {
+		return fmt.Sprintf("run %s was written by a newer laight (run format %d; this one reads %d): use that laight, or upgrade this one", Short(e.ID), e.Format, Format)
+	}
+	return fmt.Sprintf("run %s is in run format %d, which this laight no longer reads (it reads %d)", Short(e.ID), e.Format, Format)
+}
+
 // Run is run.json: everything the engine needs to continue a run, and nothing else.
 type Run struct {
+	Format   int               `json:"format"` // the run format (Format); a run from before formats has none, and is format 1
 	ID       string            `json:"id"`
 	Workflow string            `json:"workflow"`
 	Repo     string            `json:"repo"`    // the project root
@@ -249,8 +269,9 @@ func NewID(now time.Time) string {
 	return string(out)
 }
 
-// Create writes a new run's folder and run.json.
+// Create writes a new run's folder and run.json, in this laight's run format.
 func Create(home string, r *Run) error {
+	r.Format = Format
 	dir := Dir(home, r.ID)
 	if err := os.MkdirAll(filepath.Join(dir, "seats"), 0o700); err != nil {
 		return err
@@ -258,16 +279,31 @@ func Create(home string, r *Run) error {
 	return writeJSON(filepath.Join(dir, "run.json"), r)
 }
 
-// Load reads a run.
+// Load reads a run. A run in a format this laight doesn't read is a *FormatError, never a Run:
+// nothing reads it, and nothing rewrites it.
 func Load(home, id string) (*Run, error) {
 	b, err := os.ReadFile(filepath.Join(Dir(home, id), "run.json"))
 	if err != nil {
 		return nil, err
 	}
+	var head struct {
+		Format *int `json:"format"`
+	}
+	if err := json.Unmarshal(b, &head); err != nil {
+		return nil, fmt.Errorf("run %s: bad run.json: %w", Short(id), err)
+	}
+	f := 1 // written before run formats existed: what format 1 is
+	if head.Format != nil {
+		f = *head.Format
+	}
+	if f != Format {
+		return nil, &FormatError{ID: id, Format: f}
+	}
 	var r Run
 	if err := decode(b, &r); err != nil {
 		return nil, fmt.Errorf("run %s: bad run.json: %w", Short(id), err)
 	}
+	r.Format = f
 	return &r, nil
 }
 
@@ -294,33 +330,59 @@ func Update(home, id string, f func(*Run) error) (*Run, error) {
 
 // List returns every run, newest first. Unreadable runs are skipped.
 func List(home string) ([]*Run, error) {
+	runs, _, err := list(home)
+	return runs, err
+}
+
+// list is List, plus the runs skipped for their format.
+func list(home string) ([]*Run, []*FormatError, error) {
 	entries, err := os.ReadDir(filepath.Join(home, "runs"))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var runs []*Run
+	var unread []*FormatError
 	for _, e := range entries {
-		if r, err := Load(home, e.Name()); err == nil {
+		r, err := Load(home, e.Name())
+		var fe *FormatError
+		switch {
+		case err == nil:
 			runs = append(runs, r)
+		case errors.As(err, &fe):
+			unread = append(unread, fe)
 		}
 	}
 	sort.Slice(runs, func(i, j int) bool { return runs[i].ID > runs[j].ID })
-	return runs, nil
+	return runs, unread, nil
 }
 
 // Find resolves what the user typed to one run of the project at repo. ref is a prefix of the
 // short or the full id; empty means "the project's only live run", where live is decided by the
 // caller (it knows about tmux).
+// A run in a format this laight doesn't read that ref names alone is that format's error.
 func Find(home, repo, ref string, live func(*Run) bool) (*Run, error) {
-	runs, err := List(home)
+	runs, unread, err := list(home)
 	if err != nil {
 		return nil, err
 	}
 	var match []*Run
 	ref = strings.ToLower(ref)
+	if ref != "" {
+		var named []*FormatError
+		for _, fe := range unread {
+			if strings.HasPrefix(Short(fe.ID), ref) || strings.HasPrefix(strings.ToLower(fe.ID), ref) {
+				named = append(named, fe)
+			}
+		}
+		if len(named) == 1 && !slices.ContainsFunc(runs, func(r *Run) bool {
+			return strings.HasPrefix(r.Short(), ref) || strings.HasPrefix(strings.ToLower(r.ID), ref)
+		}) {
+			return nil, named[0]
+		}
+	}
 	for _, r := range runs {
 		switch {
 		case ref == "":

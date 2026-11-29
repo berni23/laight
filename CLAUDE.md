@@ -279,7 +279,7 @@ pasted into a pane, and panes are logged.
 ~/.laight/                            # global: every project's runs in one place
   projects.json
   runs/<run-id>/
-    run.json                          # spec snapshot, inputs, status, current step, hops,
+    run.json                          # format, spec snapshot, inputs, status, current step, hops,
                                       #   a red run's `failure` (§6.3), `rerun_of`/`rerun_as`
     events.jsonl                      # append-only, the source of truth for observability
     out/<step>-<hop>.json             # what `laight done` wrote (or the engine, for shell steps)
@@ -294,6 +294,13 @@ pasted into a pane, and panes are logged.
 ```
 
 - Run ids are ULIDs. Writes are atomic (temp + rename). The only lock is `flock` on `run.json`.
+- **The run format is versioned** (#109): `run.json` carries `format` (1; a run from before it
+  has none and is format 1), and `run.started` carries it too. A laight refuses a run in a format
+  it doesn't read, naming the format and its own: it neither reads it (`attach`, `abort`,
+  `--from-failed`, the engine) nor rewrites it, and a run named by id says so instead of "no
+  run". The format goes up whenever an older laight would misread a run, or lose part of it by
+  rewriting `run.json` (a field it doesn't know counts). The run folder is experimental in 0.x
+  (#105).
 - **The engine** is `laight engine <run>` in window 0 of the rig's tmux session: a loop of read
   state → act → append event → sleep. When the run finishes it applies `on_finish`, stops the seats
   and kills the session. It runs with the environment of the `laight run` that started it (minus

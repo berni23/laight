@@ -155,3 +155,54 @@ func TestActiveOnShellHop(t *testing.T) {
 		t.Errorf("ActiveOn(impl) = %+v", h)
 	}
 }
+
+// Run formats (#109): a new run is format 1, a run from before formats reads as 1, and a format
+// this laight doesn't know is refused by Load, Update and Find, and never rewritten.
+func TestRunFormat(t *testing.T) {
+	home := t.TempDir()
+	const id, legacy, newer = "01M50RN02M7ZEN7P5Z5R18H4Z7", "01M50RN02M7ZEN7P5Z5R18AAAA", "01M50RN02M7ZEN7P5Z5R18BBBB"
+	if err := Create(home, &Run{ID: id, Repo: "/a", Status: Running}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(Dir(home, id), "run.json")); !strings.Contains(string(b), `"format": 1,`) {
+		t.Errorf("new run.json has no format 1:\n%s", b)
+	}
+	write := func(id, body string) string {
+		file := filepath.Join(Dir(home, id), "run.json")
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	write(legacy, `{"id": "`+legacy+`", "repo": "/a", "status": "failed"}`)
+	if r, err := Load(home, legacy); err != nil || r.Format != 1 || r.Status != Failed {
+		t.Errorf("Load(run with no format) = %+v, %v; want format 1", r, err)
+	}
+	body := `{"format": 2, "id": "` + newer + `", "repo": "/a", "status": "running", "new_field": {}}`
+	file := write(newer, body)
+	var fe *FormatError
+	if _, err := Load(home, newer); !errors.As(err, &fe) || fe.Format != 2 || !strings.Contains(err.Error(), "run 18bbbb was written by a newer laight (run format 2; this one reads 1)") {
+		t.Errorf("Load(format 2) = %v", err)
+	}
+	if _, err := Update(home, newer, func(r *Run) error { r.Status = Aborted; return nil }); !errors.As(err, &fe) {
+		t.Errorf("Update(format 2) = %v", err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != body {
+		t.Errorf("run.json of format 2 was rewritten:\n%s", b)
+	}
+	if _, err := Find(home, "/a", "18bb", func(*Run) bool { return true }); !errors.As(err, &fe) {
+		t.Errorf("Find(18bb) = %v, want the format error", err)
+	}
+	if r, err := Find(home, "/a", "", func(r *Run) bool { return r.Live() }); err != nil || r.ID != id {
+		t.Errorf("Find(only live run) = %v, %v: a run it can't read must not count", r, err)
+	}
+	if err := Create(home, &Run{ID: "01M50RN02M7ZEN7P5Z5R18BBB0", Repo: "/a"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := Find(home, "/a", "18bbb", nil); err != nil || r.Short() != "18bbb0" {
+		t.Errorf("Find(18bbb) = %v, %v: want the run it reads", r, err)
+	}
+}
