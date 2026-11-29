@@ -6,8 +6,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"testing"
+
+	"github.com/berni23/laight/schema"
 )
 
 func TestRun(t *testing.T) {
@@ -71,6 +74,10 @@ func TestInitValidate(t *testing.T) {
 	if !strings.Contains(string(b), "base: main") {
 		t.Error("base not filled in")
 	}
+	// A test binary isn't a release: the editor reads main's schema (#108).
+	if first, _, _ := strings.Cut(string(b), "\n"); first != "# yaml-language-server: $schema="+schema.WorkflowURL {
+		t.Errorf("schema line: %s", first)
+	}
 	// No temporary folder left behind.
 	if m, _ := filepath.Glob(filepath.Join(dir, ".laight-init-*")); len(m) > 0 {
 		t.Errorf("left behind: %v", m)
@@ -119,3 +126,23 @@ func TestInitOutsideGit(t *testing.T) {
 }
 
 func regexpMatch(pattern, s string) bool { return regexp.MustCompile(pattern).MatchString(s) }
+
+func TestVersionFrom(t *testing.T) {
+	info := func(v string) *debug.BuildInfo { return &debug.BuildInfo{Main: debug.Module{Version: v}} }
+	for _, c := range []struct {
+		ldflags string
+		bi      *debug.BuildInfo
+		want    string
+	}{
+		{"0.1.0", info("v0.1.0"), "0.1.0"}, // GoReleaser's ldflags win
+		{"dev", info("v0.1.0"), "v0.1.0"},  // go install …@v0.1.0
+		{"dev", info("v0.0.0-20261122093000-abcdef123456"), "v0.0.0-20261122093000-abcdef123456"},
+		{"dev", info("(devel)"), "dev"},
+		{"dev", info(""), "dev"},
+		{"dev", nil, "dev"},
+	} {
+		if got := versionFrom(c.ldflags, c.bi); got != c.want {
+			t.Errorf("versionFrom(%q, %v): %q, want %q", c.ldflags, c.bi, got, c.want)
+		}
+	}
+}

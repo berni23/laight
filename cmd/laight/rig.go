@@ -193,7 +193,7 @@ func cmdEngine(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, "run %s is %s", r.Short(), r.Status)
 	}
 	g := rig.New(home, laight, stdout)
-	fmt.Fprintf(stdout, "laight %s · run %s · %s · %s\n\n", version, r.Short(), r.Workflow, r.Repo)
+	fmt.Fprintf(stdout, "laight %s · run %s · %s · %s\n\n", buildVersion(), r.Short(), r.Workflow, r.Repo)
 
 	// SIGHUP is tmux closing the window (`laight abort` or the run ending), so whoever closed it
 	// owns the teardown. Ctrl-C or a kill aimed at the engine stops the run: no orphaned rig.

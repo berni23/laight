@@ -11,7 +11,19 @@ that.
 
 ---
 
-## Last session — 2026-11-27
+## Last session — 2026-11-29
+
+- **#108 done**: `laight init` writes the schema URL at the release's tag
+  (`schema.WorkflowURLFor`; `main` for dev, snapshot, pseudo-version and dirty builds), and
+  `laight version` reads the module version of a `go install …@vX.Y.Z` build. The schemas'
+  `$id` stays on main: it only names the embedded copy, nothing fetches it. A tag's URL only
+  resolves once the tag exists: check it in #113's release candidate.
+- **#118 reviewed** (`/cross:cr`, review 6103985644, all low) and answered: retargeted to `main`
+  (#117 merged) and `main` merged in; the engine window prints `buildVersion()` too; tests for
+  `versionFrom` and for `scaffold.Files` writing a tagged URL; CHANGELOG says a local build shows
+  its git version (and writes the tag's URL only from a clean checkout of a tag).
+
+## Session before — 2026-11-27
 
 - **#117: `.inputs` rejected in `run:` too** (maintainer's call on the review's open question):
   only what laight itself knows (`.exit`, `.base`, `.run`, literal matrix lists) is spliced into
@@ -20,7 +32,7 @@ that.
   plain-string matrix values rejected. New rows in `TestLoadProblems`, red without the check;
   §3, CHANGELOG and schema updated.
 
-## Session before — 2026-11-22
+## Earlier — 2026-11-22
 
 - **v0.1 release triage** (no code changed): the bar is bug-free for a first user **and no
   breaking change after release**. `make check` green. Every open issue but #68 (the M3
@@ -52,17 +64,12 @@ Work **#115** top to bottom: it is the order. Pick the first unchecked item that
 on the maintainer (all of #115 §1 is, see below); a `contract` change says in its PR how v1 files
 stay compatible. #64 waits on the maintainer's call on the default, so:
 
-### 1. #108, pin the editor schema URL to the binary's version
-
-`laight init` writes `…/laight/main/schema/…`; write the version tag instead (`dev` builds keep
-`main`), and the schemas' `$id`.
-
-### 2. #109, version the run format
+### 1. #109, version the run format
 
 A format version in `run.json` and the events; `--from-failed` and `abort` refuse a format they
 don't know.
 
-### 3. #107, don't ship unbuilt or parked surface
+### 2. #107, don't ship unbuilt or parked surface
 
 The parked `config.yaml` / `laight.yaml` schema, and anything still pointing users at the inbox.
 
@@ -74,6 +81,7 @@ The parked `config.yaml` / `laight.yaml` schema, and anything still pointing use
   a required `human:` (#64); deny-rule syntax vs non-Claude runtimes (#106); then STABILITY.md
   (#105), written once #110 settles the vocabulary it describes.
 - Add the `HOMEBREW_TAP_GITHUB_TOKEN` Actions secret (#113).
+- Merge #118 (#108) once CI is green.
 - Close #43? Obsolete since #63 (comment there).
 - Render `.base` in deny rules (`Bash(git push * {{ .base }})`), so a changed `base:` keeps its
   push protection? Still undecided (2026-11-14); `validate` rejects templates in rules for now.

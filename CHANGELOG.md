@@ -23,6 +23,12 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **`laight init` points the editor at its own version's schema** (#108): the workflow it writes
+  references the schema at the release's tag, not on `main`, so the editor and `laight
+  validate` agree after `main` moves on. `laight version` and the engine window show the module
+  version for a `go install …@vX.Y.Z` build instead of `dev`; a local build shows its git version
+  (a pseudo-version, `+dirty` when the tree has changes), and writes the tag's URL only when
+  built from a clean checkout of a release tag.
 - **Breaking: agent output can't reach a shell step's `run:`** (#41, #52): `validate` rejects a
   `run:` that reads a step's output (`.steps.<id>.out`, `.out.code` included, or `.steps`, `.` or
   `$` whole), an input (`.inputs`) or a matrix value rendered from a template (`.matrix` whole
