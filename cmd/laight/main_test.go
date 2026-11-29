@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -125,3 +126,23 @@ func TestInitOutsideGit(t *testing.T) {
 }
 
 func regexpMatch(pattern, s string) bool { return regexp.MustCompile(pattern).MatchString(s) }
+
+func TestVersionFrom(t *testing.T) {
+	info := func(v string) *debug.BuildInfo { return &debug.BuildInfo{Main: debug.Module{Version: v}} }
+	for _, c := range []struct {
+		ldflags string
+		bi      *debug.BuildInfo
+		want    string
+	}{
+		{"0.1.0", info("v0.1.0"), "0.1.0"}, // GoReleaser's ldflags win
+		{"dev", info("v0.1.0"), "v0.1.0"},  // go install …@v0.1.0
+		{"dev", info("v0.0.0-20261122093000-abcdef123456"), "v0.0.0-20261122093000-abcdef123456"},
+		{"dev", info("(devel)"), "dev"},
+		{"dev", info(""), "dev"},
+		{"dev", nil, "dev"},
+	} {
+		if got := versionFrom(c.ldflags, c.bi); got != c.want {
+			t.Errorf("versionFrom(%q, %v): %q, want %q", c.ldflags, c.bi, got, c.want)
+		}
+	}
+}

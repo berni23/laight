@@ -17,15 +17,20 @@ var (
 )
 
 // buildVersion is the version GoReleaser set, else the module version `go install …@v0.1.0`
-// stamps ("(devel)" or a pseudo-version for other builds), else "dev".
+// stamps (a pseudo-version, or a git version for a local build), else "dev".
 func buildVersion() string {
-	if version != "dev" {
-		return version
+	bi, _ := debug.ReadBuildInfo()
+	return versionFrom(version, bi)
+}
+
+func versionFrom(ldflags string, bi *debug.BuildInfo) string {
+	if ldflags != "dev" {
+		return ldflags
 	}
-	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+	if bi != nil && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
 		return bi.Main.Version
 	}
-	return version
+	return ldflags
 }
 
 const usage = `laight runs teams of coding agents in tmux from YAML workflow files.
