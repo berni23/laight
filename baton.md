@@ -49,7 +49,6 @@ The parked `config.yaml` / `laight.yaml` schema, and anything still pointing use
 - **v0.1 design calls** (#115 §1): the v1 naming/defaults pass (#110); `human.mode`'s default or
   a required `human:` (#64); deny-rule syntax vs non-Claude runtimes (#106); then STABILITY.md
   (#105), written once #110 settles the vocabulary it describes.
-- Add the `HOMEBREW_TAP_GITHUB_TOKEN` Actions secret (#113).
 - Merge the #109 PR once CI is green.
 - Close #43? Obsolete since #63 (comment there).
 - Render `.base` in deny rules (`Bash(git push * {{ .base }})`), so a changed `base:` keeps its
