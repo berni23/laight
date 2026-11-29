@@ -299,8 +299,11 @@ pasted into a pane, and panes are logged.
   it doesn't read, naming the format and its own: it neither reads it (`attach`, `abort`,
   `--from-failed`, the engine) nor rewrites it, and a run named by id says so instead of "no
   run". The format goes up whenever an older laight would misread a run, or lose part of it by
-  rewriting `run.json` (a field it doesn't know counts). The run folder is experimental in 0.x
-  (#105).
+  rewriting `run.json` (a field it doesn't know counts); a laight that still reads an older
+  format writes the run back in its own (#122). A prefix that names runs of both kinds is
+  ambiguous, and lists each unreadable one with its format; with no run named, an unreadable
+  run doesn't count (whether it's live is in the file it doesn't read). The run folder is
+  experimental in 0.x (#105).
 - **The engine** is `laight engine <run>` in window 0 of the rig's tmux session: a loop of read
   state → act → append event → sleep. When the run finishes it applies `on_finish`, stops the seats
   and kills the session. It runs with the environment of the `laight run` that started it (minus

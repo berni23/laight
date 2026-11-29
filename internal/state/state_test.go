@@ -202,7 +202,18 @@ func TestRunFormat(t *testing.T) {
 	if err := Create(home, &Run{ID: "01M50RN02M7ZEN7P5Z5R18BBB0", Repo: "/a"}); err != nil {
 		t.Fatal(err)
 	}
-	if r, err := Find(home, "/a", "18bbb", nil); err != nil || r.Short() != "18bbb0" {
-		t.Errorf("Find(18bbb) = %v, %v: want the run it reads", r, err)
+	// A prefix naming a run it reads and one it doesn't is ambiguous, not the run it reads (#121).
+	if r, err := Find(home, "/a", "18bbb", nil); err == nil || !strings.Contains(err.Error(), `"18bbb" matches 2 runs: 18bbb0 (), 18bbbb (run format 2)`) {
+		t.Errorf("Find(18bbb) = %v, %v: want both runs named", r, err)
+	}
+	// Two runs it doesn't read under one prefix are named, not "no run".
+	write("01M50RN02M7ZEN7P5Z5R18CCC1", `{"format": 3}`)
+	write("01M50RN02M7ZEN7P5Z5R18CCC2", `{"format": 0}`)
+	if r, err := Find(home, "/a", "18ccc", nil); err == nil || !strings.Contains(err.Error(), `"18ccc" matches 2 runs: 18ccc1 (run format 3), 18ccc2 (run format 0)`) {
+		t.Errorf("Find(18ccc) = %v, %v: want both runs named with their format", r, err)
+	}
+	// A format of 0 is a format, not a missing field (#121).
+	if _, err := Load(home, "01M50RN02M7ZEN7P5Z5R18CCC2"); err == nil || !strings.Contains(err.Error(), "run 18ccc2 is in run format 0, which this laight no longer reads (it reads 1)") {
+		t.Errorf("Load(format 0) = %v", err)
 	}
 }

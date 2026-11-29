@@ -15,7 +15,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -362,26 +361,19 @@ func list(home string) ([]*Run, []*FormatError, error) {
 // Find resolves what the user typed to one run of the project at repo. ref is a prefix of the
 // short or the full id; empty means "the project's only live run", where live is decided by the
 // caller (it knows about tmux).
-// A run in a format this laight doesn't read that ref names alone is that format's error.
+// A run in a format this laight doesn't read is a match too when ref names it: alone, the answer is
+// its format's error; with others, it is listed with its format. With no ref it doesn't count:
+// whether it is live, and whose it is, are in the run.json this laight doesn't read.
 func Find(home, repo, ref string, live func(*Run) bool) (*Run, error) {
 	runs, unread, err := list(home)
 	if err != nil {
 		return nil, err
 	}
 	var match []*Run
+	var named []*FormatError // runs ref names that this laight doesn't read: matches too
 	ref = strings.ToLower(ref)
-	if ref != "" {
-		var named []*FormatError
-		for _, fe := range unread {
-			if strings.HasPrefix(Short(fe.ID), ref) || strings.HasPrefix(strings.ToLower(fe.ID), ref) {
-				named = append(named, fe)
-			}
-		}
-		if len(named) == 1 && !slices.ContainsFunc(runs, func(r *Run) bool {
-			return strings.HasPrefix(r.Short(), ref) || strings.HasPrefix(strings.ToLower(r.ID), ref)
-		}) {
-			return nil, named[0]
-		}
+	names := func(id string) bool {
+		return strings.HasPrefix(Short(id), ref) || strings.HasPrefix(strings.ToLower(id), ref)
 	}
 	for _, r := range runs {
 		switch {
@@ -389,12 +381,22 @@ func Find(home, repo, ref string, live func(*Run) bool) (*Run, error) {
 			if r.Repo == repo && live(r) {
 				match = append(match, r)
 			}
-		case strings.HasPrefix(r.Short(), ref) || strings.HasPrefix(strings.ToLower(r.ID), ref):
+		case names(r.ID):
 			match = append(match, r)
 		}
 	}
+	if ref != "" {
+		for _, fe := range unread {
+			if names(fe.ID) {
+				named = append(named, fe)
+			}
+		}
+	}
+	if len(named) == 1 && len(match) == 0 {
+		return nil, named[0]
+	}
 	switch {
-	case len(match) == 1:
+	case len(match) == 1 && len(named) == 0:
 		return match[0], nil
 	case len(match) == 0 && ref == "":
 		var recent []string
@@ -407,17 +409,20 @@ func Find(home, repo, ref string, live func(*Run) bool) (*Run, error) {
 			return nil, errors.New("no runs in this project yet")
 		}
 		return nil, fmt.Errorf("no live run in this project; name one: %s", strings.Join(recent, ", "))
-	case len(match) == 0:
+	case len(match) == 0 && len(named) == 0:
 		return nil, fmt.Errorf("no run %q", ref)
 	}
-	ids := make([]string, len(match))
-	for i, r := range match {
-		ids[i] = r.Short() + " (" + r.Workflow + ")"
+	var ids []string
+	for _, r := range match {
+		ids = append(ids, r.Short()+" ("+r.Workflow+")")
+	}
+	for _, fe := range named {
+		ids = append(ids, fmt.Sprintf("%s (run format %d)", Short(fe.ID), fe.Format))
 	}
 	if ref == "" {
 		return nil, fmt.Errorf("%d live runs in this project, name one: %s", len(match), strings.Join(ids, ", "))
 	}
-	return nil, fmt.Errorf("%q matches %d runs: %s", ref, len(match), strings.Join(ids, ", "))
+	return nil, fmt.Errorf("%q matches %d runs: %s", ref, len(ids), strings.Join(ids, ", "))
 }
 
 // Event is one line of events.jsonl.
