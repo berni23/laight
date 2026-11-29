@@ -20,7 +20,7 @@ permission is denied at once and recorded, never an inbox item), and so is the f
 (#63: a failed run ends red, nobody is asked about a stuck step), and the inbox is parked in
 code (#67: hidden, no pane); the credentials preflight is in too (#62: `laight run` checks,
 and logs in, before the rig starts), and so is rerun from failed (#66: `laight run --from-failed`);
-the `human:` policy (#64) is next. Where this spec describes that model, the code catches up issue by issue: until #64 a
+the `human:` policy (#64) is next in M3; v0.1 work follows the ordered checklist in #115. Where this spec describes that model, the code catches up issue by issue: until #64 a
 question still goes to the inbox, and there is no `human:` policy yet (so no `wait` mode).
 **Starting a session? Read [`baton.md`](baton.md) after this file** (or run `/pickup`): what the
 last session finished and what to pick up next.
@@ -250,9 +250,15 @@ and the step's `env`. Whatever it leaves running is stopped when `sh` exits or t
 goes to `out/<step>-<hop>.log` with known secrets redacted; the exit code is `.steps.<id>.out.code`.
 **A step's `env` exists only on shell steps** (#16): an agent's env is its seat's. Secrets reach a
 shell command only through `env`, never spliced into `run:` (§12.4), and so does anything an
-agent wrote (#41): `validate` rejects `.steps.<id>.out` (or `.steps`, `.`, `$` whole) and a
-`.matrix` value rendered from a template in `run:`; pass them as `env: { PR: "{{ … }}" }` and
-quote them (`"$PR"`). `.exit`, `.inputs`, `.base`, `.run` and literal matrix lists are fine there. An unquoted env value is
+agent wrote (#41) or that comes from outside the workflow: `validate` rejects `.steps.<id>.out`
+(`.out.code` included: an agent can write its out file itself), `.steps`, `.` or `$` whole,
+`.inputs` (a command line today, maybe a ticket later, and a value with a space splits anyway)
+and a `.matrix` value rendered from a template (`.matrix` whole counts as every value) in `run:`;
+pass them as `env: { PR: "{{ … }}" }` and quote them (`"$PR"`). Only what laight itself knows is
+fine there: `.exit` (the engine fails a hop whose exit the step doesn't allow), `.base`, `.run`
+and literal matrix lists. An agent
+step on a `runtime: shell` seat gets its objective as shell input, outputs included: that runtime
+is for tests and trusted commands until #119. An unquoted env value is
 passed on as YAML read it: integers exactly, but `0x1F` as `31` and `1.10` as `1.1`, so quote a
 value you need verbatim (`validate` warns).
 **`compact: true`** on an agent step pastes `/compact` before the objective, which Claude queues
