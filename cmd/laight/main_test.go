@@ -62,6 +62,8 @@ func runOK(t *testing.T, args ...string) string {
 
 func TestInitValidate(t *testing.T) {
 	dir := gitRepo(t)
+	home := t.TempDir() // never the real ~/.laight, whose config.yaml would be warned about
+	t.Setenv("LAIGHT_HOME", home)
 	out := runOK(t, "init")
 	if !strings.Contains(out, "✓ issue-cycle: 6 steps, 2 seats") {
 		t.Errorf("init output:\n%s", out)
@@ -97,6 +99,20 @@ func TestInitValidate(t *testing.T) {
 	t.Chdir(sub)
 	runOK(t, "validate")
 	runOK(t, "validate", "issue-cycle")
+
+	// The parked inbox's config files are not read: validate says so, and still passes (#107).
+	if out := runOK(t, "validate"); strings.Contains(out, "not read") {
+		t.Errorf("warned with no config file:\n%s", out)
+	}
+	for _, f := range []string{filepath.Join(dir, ".laight", "laight.yaml"), filepath.Join(home, "config.yaml")} {
+		if err := os.WriteFile(f, []byte("queue: { type: files }\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out := runOK(t, "validate"); !strings.Contains(out, f+": warning: not read by this laight") {
+			t.Errorf("no warning for %s:\n%s", f, out)
+		}
+		os.Remove(f)
+	}
 
 	// A broken workflow fails with file, line and the reason.
 	broken := strings.Replace(string(b), "pass: approve", "pass: aprove", 1)

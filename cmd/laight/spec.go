@@ -11,6 +11,7 @@ import (
 
 	"github.com/berni23/laight/internal/scaffold"
 	"github.com/berni23/laight/internal/spec"
+	"github.com/berni23/laight/internal/state"
 	"github.com/berni23/laight/schema"
 )
 
@@ -96,6 +97,7 @@ func validate(p *spec.Project, names []string, stdout, stderr io.Writer) int {
 		files = append(files, f)
 	}
 	cwd, _ := os.Getwd()
+	warnUnread(p, stdout)
 	code := 0
 	for _, f := range files {
 		w, probs := spec.Load(p.Dir, f)
@@ -115,6 +117,14 @@ func validate(p *spec.Project, names []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return code
+}
+
+// warnUnread prints a warning for each config file laight doesn't read (#107).
+func warnUnread(p *spec.Project, w io.Writer) {
+	home, _ := state.Home()
+	for _, pr := range p.Unread(home) {
+		fmt.Fprintln(w, pr)
+	}
 }
 
 func gitRoot(dir string) (string, error) {

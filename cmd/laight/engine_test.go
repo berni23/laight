@@ -997,6 +997,9 @@ steps:
 	writeWorkflow(t, e, wf(""))
 	e.mustLaight("run", "demo")
 	old := e.waitFailed(e.onlyRun().ID, state.KindExit)
+	if evs, _ := state.Events(e.home, old.ID); len(evs) == 0 || evs[0].Type != "run.started" || evs[0].Data["format"] != float64(state.Format) {
+		t.Errorf("run.started doesn't carry the run format: %+v", evs)
+	}
 
 	checked := filepath.Join(e.repo, "checked")
 	writeWorkflow(t, e, wf("inputs: { issue: { required: true } }\ncredentials: { c: { check: touch checked } }\n"))
@@ -1005,14 +1008,47 @@ steps:
 		t.Errorf("new required input: %v %s", err, out)
 	}
 	writeWorkflow(t, e, strings.Replace(wf("credentials: { c: { check: touch checked } }\n"), "id: one", "id: uno", 1))
-	if out, err := e.laight("run", "--from-failed", old.Short()); err == nil || !strings.Contains(out, "step one is no longer in the workflow") {
+	// The rerun warns about a config file it doesn't read, before refusing (#107).
+	unread := filepath.Join(e.home, "config.yaml")
+	if err := os.WriteFile(unread, []byte("queue: { type: files }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err = e.laight("run", "--from-failed", old.Short())
+	if err == nil || !strings.Contains(out, "step one is no longer in the workflow") {
 		t.Errorf("step gone: %v %s", err, out)
 	}
+	if !strings.Contains(out, unread+": warning: not read by this laight") {
+		t.Errorf("rerun didn't warn about %s:\n%s", unread, out)
+	}
+	os.Remove(unread)
 	if _, err := os.Stat(checked); !os.IsNotExist(err) {
 		t.Errorf("the preflight ran for a refused rerun: %v", err)
 	}
 	if r, _ := state.Load(e.home, old.ID); r.RerunAs != "" {
 		t.Errorf("a refused rerun took the run over: %q", r.RerunAs)
+	}
+
+	// A run a newer laight wrote (#109): neither a rerun nor an abort reads it, or rewrites it.
+	writeWorkflow(t, e, wf("credentials: { c: { check: touch checked } }\n"))
+	file := filepath.Join(state.Dir(e.home, old.ID), "run.json")
+	b, err := os.ReadFile(file)
+	if err != nil || !bytes.Contains(b, []byte(`"format": 1,`)) {
+		t.Fatalf("run.json has no format 1: %v\n%s", err, b)
+	}
+	newer := bytes.Replace(b, []byte(`"format": 1,`), []byte(`"format": 2,`), 1)
+	if err := os.WriteFile(file, newer, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"run", "--from-failed", old.Short()}, {"abort", "--yes", old.Short()}} {
+		if out, err := e.laight(args...); err == nil || !strings.Contains(out, "run "+old.Short()+" was written by a newer laight (run format 2; this one reads 1)") {
+			t.Errorf("laight %v on a newer run: %v %s", args, err, out)
+		}
+	}
+	if after, _ := os.ReadFile(file); !bytes.Equal(after, newer) {
+		t.Errorf("run.json of a newer format was rewritten:\n%s", after)
+	}
+	if _, err := os.Stat(checked); !os.IsNotExist(err) {
+		t.Errorf("the preflight ran for a rerun of a newer run: %v", err)
 	}
 }
 
