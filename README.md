@@ -92,7 +92,7 @@ brew install berni23/tap/laight     # also installs tmux
 # or: go install github.com/berni23/laight/cmd/laight@latest
 ```
 
-## Use (planned)
+## Use
 
 ```bash
 laight init                 # scaffolds .laight/ with an issue-cycle workflow

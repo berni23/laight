@@ -1009,7 +1009,7 @@ steps:
 	}
 	writeWorkflow(t, e, strings.Replace(wf("credentials: { c: { check: touch checked } }\n"), "id: one", "id: uno", 1))
 	// The rerun warns about a config file it doesn't read, before refusing (#107).
-	unread := filepath.Join(e.home, "config.yml")
+	unread := filepath.Join(e.home, "config.yaml")
 	if err := os.WriteFile(unread, []byte("queue: { type: files }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

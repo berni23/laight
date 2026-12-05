@@ -955,26 +955,25 @@ func TestSecretNames(t *testing.T) {
 	}
 }
 
-// Unread names each config file laight doesn't read (#107), .yaml and .yml, in the project
-// and in laight's home; an empty home skips the home's.
+// Unread names each config file laight doesn't read (#107), in the project and in laight's
+// home, a broken symlink too; an empty home skips the home's.
 func TestUnread(t *testing.T) {
 	p := &Project{Dir: t.TempDir()}
 	home := t.TempDir()
 	if probs := p.Unread(home); len(probs) != 0 {
 		t.Errorf("warned with no config file: %v", probs)
 	}
-	files := []string{
-		filepath.Join(p.Dir, "laight.yaml"), filepath.Join(p.Dir, "laight.yml"),
-		filepath.Join(home, "config.yaml"), filepath.Join(home, "config.yml"),
+	files := []string{filepath.Join(p.Dir, "laight.yaml"), filepath.Join(home, "config.yaml")}
+	if err := os.WriteFile(files[0], []byte("queue: { type: files }\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	for _, f := range files {
-		if err := os.WriteFile(f, []byte("queue: { type: files }\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.Symlink(filepath.Join(home, "gone.yaml"), files[1]); err != nil {
+		t.Fatal(err)
 	}
 	var got []string
 	for _, pr := range p.Unread(home) {
-		if pr.Severity != Warning || !strings.Contains(pr.Msg, "not read by this laight") {
+		if pr.Severity != Warning || !strings.Contains(pr.Msg, "not read by this laight") ||
+			!strings.Contains(pr.Msg, "delete it to silence this warning") {
 			t.Errorf("not a not-read warning: %v", pr)
 		}
 		got = append(got, pr.File)
@@ -987,7 +986,7 @@ func TestUnread(t *testing.T) {
 	for _, pr := range p.Unread("") {
 		got = append(got, pr.File)
 	}
-	if !slices.Equal(got, files[:2]) {
-		t.Errorf("with no home, warned about %v, want %v", got, files[:2])
+	if !slices.Equal(got, files[:1]) {
+		t.Errorf("with no home, warned about %v, want %v", got, files[:1])
 	}
 }

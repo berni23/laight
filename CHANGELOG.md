@@ -28,9 +28,10 @@ All notable changes to laight are documented here. The format follows
 ### Changed
 
 - **Nothing unbuilt is shipped** (#107): the schema for the parked inbox's `config.yaml` /
-  `.laight/laight.yaml` is gone, and `validate` and `run` warn when either file exists, since
-  laight reads neither. The README no longer shows `human:` modes, `doctor`, `watch` or `show`
-  as working: they are marked as coming.
+  `.laight/laight.yaml` is gone, and `init`, `validate`, `run` and `run --from-failed` warn
+  when either file exists, since laight reads neither, and say to delete it. The README no
+  longer shows `human:` modes, `doctor`, `watch` or `show` as working: they are marked as
+  coming.
 - **`laight init` points the editor at its own version's schema** (#108): the workflow it writes
   references the schema at the release's tag, not on `main`, so the editor and `laight
   validate` agree after `main` moves on. `laight version` and the engine window show the module

@@ -3,6 +3,7 @@ package spec
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -83,17 +84,18 @@ func (p *Project) WorkflowFile(name string) (string, error) {
 // Unread warns about config files this laight doesn't read (#107): .laight/laight.yaml and
 // <home>/config.yaml configured the inbox's queue, channels and routing, which are parked
 // (#67). Nothing reads them, so a setting in one would be silently ignored; they may come
-// back with the inbox. home is laight's state folder; empty skips it.
+// back with the inbox. home is laight's state folder; empty skips it. Anything at the path
+// but plain absence warns: a broken symlink or an unreadable folder is still not read.
 func (p *Project) Unread(home string) []Problem {
-	files := []string{filepath.Join(p.Dir, "laight.yaml"), filepath.Join(p.Dir, "laight.yml")}
+	files := []string{filepath.Join(p.Dir, "laight.yaml")}
 	if home != "" {
-		files = append(files, filepath.Join(home, "config.yaml"), filepath.Join(home, "config.yml"))
+		files = append(files, filepath.Join(home, "config.yaml"))
 	}
 	var probs []Problem
 	for _, f := range files {
-		if _, err := os.Stat(f); err == nil {
+		if _, err := os.Lstat(f); !errors.Is(err, fs.ErrNotExist) {
 			probs = append(probs, Problem{Severity: Warning, File: f,
-				Msg: "not read by this laight: the inbox routing it configured is parked (#67), so nothing in it applies"})
+				Msg: "not read by this laight: the inbox routing it set up is parked, so nothing in it applies; delete it to silence this warning"})
 		}
 	}
 	return probs
