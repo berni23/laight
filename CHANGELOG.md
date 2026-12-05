@@ -27,6 +27,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **Nothing unbuilt is shipped** (#107): the schema for the parked inbox's `config.yaml` /
+  `.laight/laight.yaml` is gone, and `init`, `validate`, `run` and `run --from-failed` warn
+  when either file exists, since laight reads neither, and say to delete it. The README no
+  longer shows `human:` modes, `doctor`, `watch` or `show` as working: they are marked as
+  coming.
 - **`laight init` points the editor at its own version's schema** (#108): the workflow it writes
   references the schema at the release's tag, not on `main`, so the editor and `laight
   validate` agree after `main` moves on. `laight version` and the engine window show the module
@@ -145,7 +150,7 @@ All notable changes to laight are documented here. The format follows
 - `laight init`: scaffolds `.laight/` with an issue-cycle workflow and guidance.
 - `laight validate [workflow…]`: JSON Schema plus semantic checks (unknown seats and steps, routes,
   `needs` cycles, unreachable steps, templates), each reported with file and line.
-- JSON Schemas for workflows and for `config.yaml` under `schema/`.
+- A JSON Schema for workflows under `schema/`.
 - `laight run <workflow> [key=value…]`: spins up the run's rig on laight's own tmux server
   (`tmux -L laight`): an engine window, then one window per seat, each in its own git worktree
   (detached at `origin/<base>`, `setup` run once) or in the repo. Claude Code seats start with a

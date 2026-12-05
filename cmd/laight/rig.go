@@ -41,6 +41,7 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, "%v", err)
 	}
+	warnUnread(p, stderr)
 	w, probs := spec.Load(p.Dir, file)
 	for _, pr := range probs {
 		fmt.Fprintln(stderr, pr)
