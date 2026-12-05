@@ -1008,9 +1008,19 @@ steps:
 		t.Errorf("new required input: %v %s", err, out)
 	}
 	writeWorkflow(t, e, strings.Replace(wf("credentials: { c: { check: touch checked } }\n"), "id: one", "id: uno", 1))
-	if out, err := e.laight("run", "--from-failed", old.Short()); err == nil || !strings.Contains(out, "step one is no longer in the workflow") {
+	// The rerun warns about a config file it doesn't read, before refusing (#107).
+	unread := filepath.Join(e.home, "config.yml")
+	if err := os.WriteFile(unread, []byte("queue: { type: files }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err = e.laight("run", "--from-failed", old.Short())
+	if err == nil || !strings.Contains(out, "step one is no longer in the workflow") {
 		t.Errorf("step gone: %v %s", err, out)
 	}
+	if !strings.Contains(out, unread+": warning: not read by this laight") {
+		t.Errorf("rerun didn't warn about %s:\n%s", unread, out)
+	}
+	os.Remove(unread)
 	if _, err := os.Stat(checked); !os.IsNotExist(err) {
 		t.Errorf("the preflight ran for a refused rerun: %v", err)
 	}

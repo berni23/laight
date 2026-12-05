@@ -95,8 +95,17 @@ func TestRunRefusedByPreflight(t *testing.T) {
 	if err := os.WriteFile(wf, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// laight run warns about a config file it doesn't read, before the preflight (#107).
+	unread := filepath.Join(dir, ".laight", "laight.yaml")
+	if err := os.WriteFile(unread, []byte("queue: { type: files }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var o, e bytes.Buffer
-	if code := run([]string{"run", "issue-cycle", "issue=1"}, &o, &e); code != 1 ||
+	code := run([]string{"run", "issue-cycle", "issue=1"}, &o, &e)
+	if !strings.Contains(e.String(), unread+": warning: not read by this laight") {
+		t.Errorf("run didn't warn about %s:\n%s", unread, e.String())
+	}
+	if code != 1 ||
 		!strings.Contains(e.String(), "credential vault fails its check (exit 2: sealed)") || !strings.Contains(e.String(), "the run didn't start") {
 		t.Fatalf("run = %d\nstdout: %s\nstderr: %s", code, o.String(), e.String())
 	}

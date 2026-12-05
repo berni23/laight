@@ -19,6 +19,9 @@ that.
   `doctor`, `watch`, `show` or tool/usage events as working. Spec §11 gained the rule: schemas,
   README and `--help` describe only what the binary does. The inbox pointers (engine window,
   scaffold guidance "ask … and wait") and the `human.mode` enum moved to #64's acceptance.
+- **#123 reviewed** (`/cr`, 6 low findings); finding 1 fixed: the not-read warning is now pinned
+  for `run`, `--from-failed`, the `.yml` names and an empty home (`TestUnread`), each test seen
+  red with its line removed.
 
 ## Session before — 2026-11-29 (2)
 
@@ -40,7 +43,9 @@ change says in its PR how v1 files stay compatible.
 - **v0.1 design calls** (#115 §1): the v1 naming/defaults pass (#110); `human.mode`'s default or
   a required `human:` (#64); deny-rule syntax vs non-Claude runtimes (#106); then STABILITY.md
   (#105), written once #110 settles the vocabulary it describes.
-- Merge #121 (CI green), then the #107 PR once reviewed.
+- Merge #121 (CI green), then #123 (#107). #123's review still has findings 2–6 (all low:
+  `.yml` names undocumented, Stat errors skipped, warning wording, CHANGELOG, README heading)
+  and four questions in `scratch.review`: fix them, or say which to leave.
 - #122: should the workflow snapshot in `run.json` count toward the run format?
 - Close #43? Obsolete since #63 (comment there).
 - Render `.base` in deny rules (`Bash(git push * {{ .base }})`), so a changed `base:` keeps its

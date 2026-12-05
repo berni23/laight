@@ -62,6 +62,8 @@ func runOK(t *testing.T, args ...string) string {
 
 func TestInitValidate(t *testing.T) {
 	dir := gitRepo(t)
+	home := t.TempDir() // never the real ~/.laight, whose config.yaml would be warned about
+	t.Setenv("LAIGHT_HOME", home)
 	out := runOK(t, "init")
 	if !strings.Contains(out, "✓ issue-cycle: 6 steps, 2 seats") {
 		t.Errorf("init output:\n%s", out)
@@ -99,8 +101,6 @@ func TestInitValidate(t *testing.T) {
 	runOK(t, "validate", "issue-cycle")
 
 	// The parked inbox's config files are not read: validate says so, and still passes (#107).
-	home := t.TempDir()
-	t.Setenv("LAIGHT_HOME", home)
 	if out := runOK(t, "validate"); strings.Contains(out, "not read") {
 		t.Errorf("warned with no config file:\n%s", out)
 	}
