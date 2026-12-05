@@ -98,6 +98,22 @@ func TestInitValidate(t *testing.T) {
 	runOK(t, "validate")
 	runOK(t, "validate", "issue-cycle")
 
+	// The parked inbox's config files are not read: validate says so, and still passes (#107).
+	home := t.TempDir()
+	t.Setenv("LAIGHT_HOME", home)
+	if out := runOK(t, "validate"); strings.Contains(out, "not read") {
+		t.Errorf("warned with no config file:\n%s", out)
+	}
+	for _, f := range []string{filepath.Join(dir, ".laight", "laight.yaml"), filepath.Join(home, "config.yaml")} {
+		if err := os.WriteFile(f, []byte("queue: { type: files }\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out := runOK(t, "validate"); !strings.Contains(out, f+": warning: not read by this laight") {
+			t.Errorf("no warning for %s:\n%s", f, out)
+		}
+		os.Remove(f)
+	}
+
 	// A broken workflow fails with file, line and the reason.
 	broken := strings.Replace(string(b), "pass: approve", "pass: aprove", 1)
 	if err := os.WriteFile(wf, []byte(broken), 0o644); err != nil {

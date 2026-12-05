@@ -103,7 +103,7 @@ route, `needs` cycle, missing guidance file).
   workflows/issue-cycle.yaml      # one self-contained file per workflow: seats + steps
   seats/reviewer.yaml             # optional: seat definitions shared by several workflows (`uses:`)
   guidance/implementer.md
-  laight.yaml                     # optional: per-project overrides (parked: inbox routing)
+  laight.yaml                     # parked (inbox routing, §6.4): not read; validate/run warn (#107)
 ```
 
 ### A workflow (the acceptance test: M2 is done when it runs end to end on a real issue)
@@ -290,7 +290,7 @@ pasted into a pane, and panes are logged.
     worktrees/<seat>/
   inbox/<item-id>.json                # parked (§6.4): one file per pending item
   inbox/answered/<item-id>.json
-  config.yaml                         # defaults (parked: queue, channels, routing)
+  config.yaml                         # parked (queue, channels, routing): not read; warned (#107)
 ```
 
 - Run ids are ULIDs. Writes are atomic (temp + rename). The only lock is `flock` on `run.json`.
@@ -556,7 +556,9 @@ A trial: a popup or the engine window itself may replace it.
   Only title, project, run, step and choices leave the machine, never `detail`. A question's
   option labels count as choices (redacted, as the inbox shows them); their descriptions stay
   local like `detail` (decided in the #56 review).
-- **Routing** in `~/.laight/config.yaml` (overrides in `.laight/laight.yaml`):
+- **Routing** in `~/.laight/config.yaml` (overrides in `.laight/laight.yaml`). Not built, and
+  its schema (`schema/config.schema.json`) was removed before v0.1 (#107): laight reads neither
+  file, and `validate` and `run` warn when one exists (§11: nothing unbuilt is shipped).
 
 ```yaml
 queue: { type: files }            # or: { type: sqs, items: <url>, answers: <url>, region: eu-west-1 }
@@ -657,6 +659,9 @@ For contributors and for coding agents working here (AGENTS.md points to this fi
 - Requirement 1 beats features: if something needs a daemon, an always-on server or a database,
   it's out. Optional integrations (SQS, Slack…) stay optional: off unless configured, and the
   default install needs no account anywhere.
+- **The schemas, the README and `--help` describe only what the binary does** (#107). Unbuilt or
+  parked surface is marked as coming, or left out, until it works: adding it later is additive,
+  removing what a user already relies on is a breaking change.
 - No secrets in logs, events, failure reports, inbox details or anything that leaves the machine.
 - Verify against real tmux and a real Claude Code before calling a milestone done; a passing unit
   test does not prove an agent got its prompt.

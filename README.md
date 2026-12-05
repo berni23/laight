@@ -39,10 +39,11 @@ laight keeps the idea and drops the machinery:
 - **Unattended by design**: what a run needs from you is settled before it starts. Permissions are
   deny lists (what agents must never do; Claude's auto mode judges the rest), credentials are
   checked (and logged into) before any agent starts, and when an agent has a question anyway it
-  makes a reasonable assumption and records it for review on the PR, or the workflow says to fail,
-  wait, or ask a supervisor agent. A run is green or red, and a red one says which step failed and
+  makes a reasonable assumption and records it for review on the PR, or the workflow says to fail
+  instead (coming next, #64). A run is green or red, and a red one says which step failed and
   why; rerun it from that step once you've fixed the cause.
-- **See it**: `laight show` opens a simple, CircleCI-style web view of your workflows and runs.
+- **See it** (coming, M4): `laight show`, a simple CircleCI-style web view of your workflows and
+  runs, and `laight watch`, the same pipeline in the terminal.
 - **Plain YAML**: OpenRig-style vocabulary (seats, steps, `allowed_exits`, `next_hop`, `max_hops`),
   so OpenRig users read it instantly, and a published JSON Schema for editor completion and validation.
 - **Agent-agnostic**: Claude Code first, Codex next, any CLI through the `shell` runtime.
@@ -89,7 +90,6 @@ reminds them; if that fails too, the step fails with the reason.
 ```bash
 brew install berni23/tap/laight     # also installs tmux
 # or: go install github.com/berni23/laight/cmd/laight@latest
-laight doctor                       # checks Claude Code, gh and tmux
 ```
 
 ## Use (planned)
@@ -97,8 +97,7 @@ laight doctor                       # checks Claude Code, gh and tmux
 ```bash
 laight init                 # scaffolds .laight/ with an issue-cycle workflow
 laight validate
-laight run issue-cycle      # spins up the workflow's rig and shows the live view
-laight watch                # every run / one run's live pipeline
+laight run issue-cycle      # spins up the workflow's rig and follows it live
 laight attach <run> impl    # jump into an agent's terminal
 laight abort <run>          # asks first, then tears down only that rig
 laight run --from-failed <run>   # a red run, rerun from the step that failed
@@ -107,22 +106,21 @@ laight run --from-failed <run>   # a red run, rerun from the step that failed
 ## When an agent needs you anyway
 
 ```yaml
-human: { mode: assume }        # assume (default) | fail | wait | supervisor
 permissions:
   deny: ["Bash(git push --force:*)", "Bash(terraform apply:*)"]
 credentials:
   aws-dev: { check: "aws sts get-caller-identity --profile agents", login: "aws sso login --profile agents" }
 ```
 
-- **Questions**: by default the agent picks the most reasonable answer, records the assumption and
-  carries on; the assumptions are listed in the run's report and the PR. Or fail the step, wait for
-  you in the agent's pane, or let a supervisor agent with the run's context answer.
+- **Questions** (coming next, #64: `human: { mode: assume }` or `fail`): by default the agent
+  will pick the most reasonable answer, record the assumption and carry on; the assumptions are
+  listed in the run's report and the PR. Or the step fails, the question as its reason.
 - **Permissions** are never asked mid-run: a deny rule blocks, auto mode judges the rest, and a
   request that would need a human is denied and recorded.
 - **Logins** happen in your terminal before the agents start, not halfway through: `laight run`
   runs every `check`, and the `login` of any that fails. A step that fails mid-run while a check
   fails says so: the run's report blames the credential, not the agent.
-- **Gates** you declare still ask you; with no one around they take their `default:`.
+- **Gates** you declare still ask you; with no one around they will take their `default:` (#64).
 
 With AWS, give the agents a profile of their own (ideally a dedicated IAM Identity Center user
 with a narrow permission set), never your own SSO role: an agent with a shell can read
@@ -133,18 +131,18 @@ default, up to 90 days, set by your admin). For no browser at all, IAM Roles Any
 default browser isn't the one signed in to your SSO portal, use `aws sso login --no-browser`: it
 prints a link and a code to open in the right one.
 
-## Seeing what happens
+## Seeing what happens (coming, M4)
 
 ```bash
 laight show            # opens http://127.0.0.1:<port>: runs, and each run as a CI-style pipeline
 laight watch           # the same pipeline, live in the terminal
 ```
 
-`laight show` is a small read-only page served from your machine only while the command runs:
+`laight show` will be a small read-only page served from your machine only while the command runs:
 runs per project, each run's steps as a pipeline (done, running, failed, loops ×N, durations),
 each step's events and agent log, and a red run's failure report: the step, the reason, the
-denied requests and the assumptions made. Every run also writes an append-only
-`events.jsonl` (steps, exits, hooks, tool calls, tokens and cost) and a full log of every pane.
+denied requests and the assumptions made. Already today, every run writes an append-only
+`events.jsonl` (steps, exits, hooks, denied requests) and a full log of every pane.
 
 ## Contributing
 
