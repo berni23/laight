@@ -127,6 +127,7 @@ func (e *Engine) tick(ctx context.Context, id string) (status, reason string, er
 	if failed && err == nil && rechecks(r) {
 		e.recheck(ctx, r)
 	}
+	events = e.scrubEvents(r, events) // outside the lock: it may read the keychain (#48)
 	if status != "" {
 		for _, ev := range events {
 			e.event(ev)
@@ -750,6 +751,74 @@ func (e *Engine) redact(r *state.Run, f *state.Failure) {
 		f.Reason = strings.ToValidUTF8(f.Reason[:500], "") + "…"
 	}
 	f.Detail = inbox.Scrub(inbox.Clean(f.Detail), secrets...)
+}
+
+// agentWritten are the event fields that hold what an agent wrote: a step's `laight done`
+// outputs, and a matrix copy's values, rendered from an earlier step's outputs.
+var agentWritten = []string{"out", "matrix"}
+
+// scrubEvents strips what an agent wrote in events of every secret the run's seats hold,
+// anything that looks like a token, and control characters, before it reaches events.jsonl
+// (§11, #25). The out file keeps the value as written, for templates. When a seat's secrets
+// can't be read, those fields are left out of the event instead.
+func (e *Engine) scrubEvents(r *state.Run, events []state.Event) []state.Event {
+	var secrets []string
+	read, ok := false, true
+	for i, ev := range events {
+		for _, k := range agentWritten {
+			v, has := ev.Data[k]
+			if !has {
+				continue
+			}
+			if !read {
+				read = true
+				secrets, ok = e.runSecrets(r)
+			}
+			data := maps.Clone(ev.Data)
+			if ok {
+				data[k] = scrubValue(v, secrets)
+			} else {
+				delete(data, k)
+			}
+			events[i].Data, ev.Data = data, data
+		}
+	}
+	return events
+}
+
+// runSecrets is every secret value the run's seats and the workflow's env render.
+func (e *Engine) runSecrets(r *state.Run) ([]string, bool) {
+	var all []string
+	for name := range r.Spec.Seats {
+		s, err := rig.Secrets(r, name)
+		if err != nil {
+			e.logf("warning: %s: %v (its outputs are left out of events)", name, err)
+			return nil, false
+		}
+		all = append(all, s...)
+	}
+	return all, true
+}
+
+// scrubValue scrubs every string in v, a value decoded from JSON, keys included.
+func scrubValue(v any, secrets []string) any {
+	switch v := v.(type) {
+	case string:
+		return inbox.Scrub(inbox.Clean(v), secrets...)
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = scrubValue(x, secrets)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, x := range v {
+			out[inbox.Scrub(inbox.Clean(k), secrets...)] = scrubValue(x, secrets)
+		}
+		return out
+	}
+	return v // numbers, booleans, null
 }
 
 // paneTail is the last lines of a seat's pane, its secrets stripped, or a note saying why it
