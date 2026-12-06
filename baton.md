@@ -11,9 +11,14 @@ that.
 
 ---
 
-## Last session — 2026-12-05 (2)
+## Last session — 2026-12-06
 
-- **#25 done** (PR open): `step.done`'s `out` and `step.started`'s matrix values are scrubbed
+- **#124's review answer was stranded**: #124 merged without its last commit (the review
+  answer below, never pushed). Cherry-picked onto `main` as its own PR; #25 ticked on #115.
+
+## Session before — 2026-12-05 (2)
+
+- **#25 done**: `step.done`'s `out` and `step.started`'s matrix values are scrubbed
   before `events.jsonl` (every seat's secret values, token patterns, control characters),
   outside the run lock; if a seat's secrets can't be read, those fields are left out. The out
   files and `run.json`'s step results stay as written (templates need them); failure reasons
@@ -24,10 +29,6 @@ that.
   and map keys are tested (`internal/engine/scrub_test.go`). Keychain caching left to #48.
 - Reconciled: #107 closed by hand (#123 merged into #121's branch, so its keyword didn't
   fire); #107 and #109 ticked on #115.
-
-## Session before — 2026-12-05
-
-- **#107 done** and its review (#123) answered; #121 (#109) and #123 merged.
 
 ---
 
@@ -44,7 +45,7 @@ so the next buildable items are #115 §3, the cheap "should" items: **#94 next**
 - **v0.1 design calls** (#115 §1): the v1 naming/defaults pass (#110); `human.mode`'s default or
   a required `human:` (#64); deny-rule syntax vs non-Claude runtimes (#106); then STABILITY.md
   (#105), written once #110 settles the vocabulary it describes.
-- Review and merge the #25 PR.
+- Review and merge the #124 review-answer PR (#25 follow-up).
 - #123's review left four questions in `scratch.review` (absolute paths in the warning,
   per-command `--help`, a "#64" note on §3's `human:` example, the "Coming next" usage line).
 - #122: should the workflow snapshot in `run.json` count toward the run format?
