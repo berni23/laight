@@ -28,9 +28,10 @@ All notable changes to laight are documented here. The format follows
 ### Changed
 
 - **Agent outputs are redacted in events** (#25): what an agent passes to `laight done` (in
-  `step.done`) and a matrix copy's values (in `step.started`) reach `events.jsonl` with every
-  seat's secret values, anything that looks like a token, and control characters stripped. The
-  out files and templates keep the values as written.
+  `step.done`) and a matrix copy's values (in `step.started`) reach `events.jsonl` with the
+  started seats' secret values, anything that looks like a token, and control characters
+  stripped, in keys and numbers too; when a seat's secrets can't be read, they are left out of
+  the event. The out files and templates keep the values as written.
 - **Nothing unbuilt is shipped** (#107): the schema for the parked inbox's `config.yaml` /
   `.laight/laight.yaml` is gone, and `init`, `validate`, `run` and `run --from-failed` warn
   when either file exists, since laight reads neither, and say to delete it. The README no

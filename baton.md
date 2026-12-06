@@ -18,6 +18,10 @@ that.
   outside the run lock; if a seat's secrets can't be read, those fields are left out. The out
   files and `run.json`'s step results stay as written (templates need them); failure reasons
   were already redacted since #63. Test: `TestEngineEventsScrubbed`.
+- **#124's review answered** (`/cross:fix-cr`): secrets come only from started seats (a
+  matrix-only seat's env may not render yet), secrets are scrubbed before control characters
+  (in `Engine.redact` too), digit-only secrets in JSON numbers are scrubbed, and the drop path
+  and map keys are tested (`internal/engine/scrub_test.go`). Keychain caching left to #48.
 - Reconciled: #107 closed by hand (#123 merged into #121's branch, so its keyword didn't
   fire); #107 and #109 ticked on #115.
 
