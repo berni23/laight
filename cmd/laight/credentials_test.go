@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func TestPreflight(t *testing.T) {
 			logins = nil
 			w := &spec.Workflow{Credentials: map[string]spec.Credential{"aws": c.cred, "gh": {Check: "true"}}}
 			var out bytes.Buffer
-			err := preflight(context.Background(), w, repo, c.terminal, &out)
+			_, err := preflight(context.Background(), w, repo, c.terminal, &out)
 			if len(logins) != c.logins {
 				t.Errorf("logins %q", logins)
 			}
@@ -64,13 +65,32 @@ func TestPreflight(t *testing.T) {
 	t.Setenv("LAIGHT_SECRET_LAIGHT_TEST_FOUND", "x")
 	w := &spec.Workflow{Env: spec.StringMap{"A": `{{ secret "laight-test-found" }}`, "B": `{{ secret "laight-test-no-such-secret" }}`}}
 	var out bytes.Buffer
-	err := preflight(context.Background(), w, repo, true, &out)
-	if err == nil || !strings.Contains(err.Error(), `secret "laight-test-no-such-secret" not found`) ||
+	read, err := preflight(context.Background(), w, repo, true, &out)
+	if read != nil || err == nil || !strings.Contains(err.Error(), `secret "laight-test-no-such-secret" not found`) ||
 		!strings.Contains(out.String(), "✓ secret laight-test-found") || !strings.Contains(out.String(), "✕ secret laight-test-no-such-secret") {
 		t.Errorf("secrets: %v\n%s", err, out.String())
 	}
-	if err := preflight(context.Background(), &spec.Workflow{}, repo, true, &out); err != nil {
+	if _, err := preflight(context.Background(), &spec.Workflow{}, repo, true, &out); err != nil {
 		t.Errorf("nothing to check: %v", err)
+	}
+	// What it read, it hands on for the engine (#94).
+	delete(w.Env, "B")
+	if read, err := preflight(context.Background(), w, repo, true, &out); err != nil || len(read) != 1 || read["laight-test-found"] != "x" {
+		t.Errorf("read %q, %v", read, err)
+	}
+}
+
+// The engine's env holds each secret the preflight read, under its variable, unless the run's
+// environment already sets that variable or the name makes none (#94).
+func TestEngineEnvSecrets(t *testing.T) {
+	env := engineEnv([]string{"LAIGHT_SECRET_SET=exported"}, "/h", map[string]string{"kc-only": "kc", "set": "other", "a b": "x"})
+	if env["LAIGHT_SECRET_KC_ONLY"] != "kc" || env["LAIGHT_SECRET_SET"] != "exported" {
+		t.Errorf("env %q", env)
+	}
+	for k := range env {
+		if strings.Contains(k, " ") {
+			t.Errorf("not a variable name: %q", k)
+		}
 	}
 }
 
@@ -140,7 +160,7 @@ func TestPreflightInterrupted(t *testing.T) {
 	w := &spec.Workflow{Credentials: map[string]spec.Credential{"slow": {Check: "echo $$ > " + pidFile + "; exec sleep 30"}}}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- preflight(ctx, w, t.TempDir(), true, &bytes.Buffer{}) }()
+	go func() { _, err := preflight(ctx, w, t.TempDir(), true, &bytes.Buffer{}); done <- err }()
 	for range 100 {
 		if _, err := os.Stat(pidFile); err == nil {
 			break
@@ -187,6 +207,37 @@ steps:
 	}
 }
 
+// A secret the preflight read from the keychain reaches the engine with the run: the engine
+// never asks the keychain again, where a locked one's prompt would wait unseen (#94). The
+// stand-in keychain answers once, so a second lookup fails the run.
+func TestEngineGetsPreflightSecrets(t *testing.T) {
+	name := map[string]string{"darwin": "security", "linux": "secret-tool"}[goruntime.GOOS]
+	if name == "" {
+		t.Skip("no keychain lookup on " + goruntime.GOOS)
+	}
+	e := newRigEnv(t, "")
+	dir := t.TempDir()
+	once := filepath.Join(dir, "asked")
+	script := "#!/bin/sh\n[ -e " + once + " ] && exit 44\ntouch " + once + "\necho from-keychain\n"
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeWorkflow(t, e, fakeWorkflow(e.bin, `seats:
+  a: { runtime: shell, command: sh, cwd: repo, env: { TOK: '{{ secret "laight-test-kc-once" }}' } }
+steps:
+  - { id: one, seat: a, objective: 'test "$TOK" = from-keychain && "$L" done handoff || "$L" done failed' }
+`))
+	c := exec.Command(e.bin, "run", "demo")
+	c.Dir = e.repo
+	c.Env = append(os.Environ(), "LAIGHT_HOME="+e.home, "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if out, err := c.CombinedOutput(); err != nil || !strings.Contains(string(out), "✓ secret laight-test-kc-once") {
+		t.Fatalf("run: %v\n%s", err, out)
+	}
+	if r := e.waitEnded(e.onlyRun().ID); r.Status != state.Succeeded {
+		t.Fatalf("status %s, failure %+v", r.Status, r.Failure)
+	}
+}
+
 // A seat starts from the environment of `laight run`, not from the tmux server's: what the
 // server's shell had and this run's doesn't is gone, and no secret reaches the seat's window or
 // its setup unless its env names it (#93, §12.4); nor does the caller's Claude Code session or
@@ -221,7 +272,7 @@ steps:
 // The engine's env file loads in sh whatever `laight run` inherited: a name bash's sh holds
 // read-only would abort it, and the engine window with it.
 func TestEngineEnvLoads(t *testing.T) {
-	env := engineEnv([]string{"SHELLOPTS=braceexpand", "BASHOPTS=x", "UID=1", "EUID=1", "PPID=1", "FOO=bar", "BAD-NAME=x", "TMUX=/s,1,0"}, "/h")
+	env := engineEnv([]string{"SHELLOPTS=braceexpand", "BASHOPTS=x", "UID=1", "EUID=1", "PPID=1", "FOO=bar", "BAD-NAME=x", "TMUX=/s,1,0"}, "/h", nil)
 	file := filepath.Join(t.TempDir(), "engine.env")
 	if err := tmux.WriteEnv(file, env, nil); err != nil {
 		t.Fatal(err)
