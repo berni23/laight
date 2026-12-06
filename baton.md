@@ -11,31 +11,27 @@ that.
 
 ---
 
-## Last session — 2026-12-05
+## Last session — 2026-12-05 (2)
 
-- **#107 done** (bar what only #64 can finish): `schema/config.schema.json` is gone (nothing
-  read it); `validate`, `run` and `--from-failed` warn when `.laight/laight.yaml` or
-  `<home>/config.yaml` exists. README no longer shows `human:` modes, `wait`/`supervisor`,
-  `doctor`, `watch`, `show` or tool/usage events as working. Spec §11 gained the rule: schemas,
-  README and `--help` describe only what the binary does. The inbox pointers (engine window,
-  scaffold guidance "ask … and wait") and the `human.mode` enum moved to #64's acceptance.
-- **#123 reviewed** (`/cr`, 6 low findings), all fixed: the not-read warning is pinned for
-  `run`, `--from-failed` and an empty home (`TestUnread`); the undocumented `.yml` names are
-  dropped; a broken symlink warns (`Lstat`, anything but not-exist); the message says to delete
-  the file; CHANGELOG and the README's "Use" heading corrected.
+- **#25 done** (PR open): `step.done`'s `out` and `step.started`'s matrix values are scrubbed
+  before `events.jsonl` (every seat's secret values, token patterns, control characters),
+  outside the run lock; if a seat's secrets can't be read, those fields are left out. The out
+  files and `run.json`'s step results stay as written (templates need them); failure reasons
+  were already redacted since #63. Test: `TestEngineEventsScrubbed`.
+- Reconciled: #107 closed by hand (#123 merged into #121's branch, so its keyword didn't
+  fire); #107 and #109 ticked on #115.
 
-## Session before — 2026-11-29 (2)
+## Session before — 2026-12-05
 
-- **#109 done** and its review (#121) answered; #122 filed for the first format bump.
+- **#107 done** and its review (#123) answered; #121 (#109) and #123 merged.
 
 ---
 
 ## Do this next
 
 Work **#115** top to bottom: it is the order. All of §1 and #64 wait on the maintainer (below),
-so the next buildable items are #115 §3, the cheap "should" items: **#25 first** (redact
-agent-written text in events/run.json), then #94, #95, #48, #102, #111, #76, #81. A `contract`
-change says in its PR how v1 files stay compatible.
+so the next buildable items are #115 §3, the cheap "should" items: **#94 next**, then #95, #48,
+#102, #111, #76, #81. A `contract` change says in its PR how v1 files stay compatible.
 
 ---
 
@@ -44,9 +40,9 @@ change says in its PR how v1 files stay compatible.
 - **v0.1 design calls** (#115 §1): the v1 naming/defaults pass (#110); `human.mode`'s default or
   a required `human:` (#64); deny-rule syntax vs non-Claude runtimes (#106); then STABILITY.md
   (#105), written once #110 settles the vocabulary it describes.
-- Merge #121 (CI green), then #123 (#107). #123's review left four questions in
-  `scratch.review` (absolute paths in the warning, per-command `--help`, a "#64" note on §3's
-  `human:` example, the "Coming next" usage line).
+- Review and merge the #25 PR.
+- #123's review left four questions in `scratch.review` (absolute paths in the warning,
+  per-command `--help`, a "#64" note on §3's `human:` example, the "Coming next" usage line).
 - #122: should the workflow snapshot in `run.json` count toward the run format?
 - Close #43? Obsolete since #63 (comment there).
 - Render `.base` in deny rules (`Bash(git push * {{ .base }})`), so a changed `base:` keeps its

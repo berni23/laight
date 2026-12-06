@@ -578,7 +578,8 @@ it, and an expired item fell back to *deny*, never allow.
 - `events.jsonl` per run: `ts, run, type, step?, seat?, hop?, data`. Types:
   `run.started|finished|failed|aborted` (`failed` carries the failure report, §6.3; `started`
   carries `rerun_of` for a rerun), `run.rerun` (on a red run, after its end: `as`, the rerun),
-  `step.started|done|skipped|timeout|nudged`, `seat.up|down|crashed`, `permission.denied` (#61: `tool`,
+  `step.started|done|skipped|timeout|nudged` (what an agent wrote, `done`'s `out` and a copy's
+  `matrix` values, is scrubbed of every seat's secrets and of tokens, #25), `seat.up|down|crashed`, `permission.denied` (#61: `tool`,
   `input` redacted and cut, `by` laight or auto mode, auto mode's `reason`; the engine window
   prints each) and `assumption` (#64), `inbox.raised|answered` (parked; `answered` also covers an item that
   expired or was withdrawn, not only a human's answer), `hook.<name>` (session start and stop; a

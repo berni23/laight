@@ -739,6 +739,59 @@ steps:
 	}
 }
 
+// What an agent writes reaches events.jsonl scrubbed (#25): a seat's secret, a token, control
+// characters, in step.done's outputs and in step.started's matrix values; a commit SHA survives.
+// Templates still get the value as written.
+func TestEngineEventsScrubbed(t *testing.T) {
+	t.Setenv("LAIGHT_SECRET_TOK", "hunter2-xyz")
+	e := newRigEnv(t, "")
+	const gh, sha = "ghp_abcdefghijklmnopqrstuvwxyz0123", "0123456789abcdef0123456789abcdef01234567"
+	writeWorkflow(t, e, fakeWorkflow(e.bin, `seats:
+  lead: { runtime: shell, command: sh, cwd: repo, env: { TOK: '{{ secret "tok" }}' } }
+  dev: { runtime: shell, command: sh }
+steps:
+  - id: plan
+    seat: lead
+    objective: |
+      "$L" done handoff key="is $TOK" sha=`+sha+` "esc=$(printf 'a\033[31mb')" 'nested={"k":["`+gh+`"]}' 'tasks=["`+gh+`"]'
+  - id: build
+    needs: [plan]
+    matrix: { task: "{{ .steps.plan.out.tasks }}" }
+    seat: dev
+    objective: '[ "{{ .matrix.task }}" = `+gh+` ] && "$L" done handoff || "$L" done failed'
+`))
+	e.mustLaight("run", "demo")
+	r := e.waitEnded(e.onlyRun().ID)
+	if r.Status != state.Succeeded { // build checks the template saw the token as written
+		t.Fatalf("status %s: %s; steps %v", r.Status, r.Error, e.stepsDone(r.ID))
+	}
+	b, err := os.ReadFile(filepath.Join(state.Dir(e.home, r.ID), "events.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leak := range []string{"hunter2-xyz", gh, `\u001b`} {
+		if bytes.Contains(b, []byte(leak)) {
+			t.Errorf("events.jsonl holds %q:\n%s", leak, b)
+		}
+	}
+	evs, _ := state.Events(e.home, r.ID)
+	var out, matrix map[string]any
+	for _, ev := range evs {
+		switch {
+		case ev.Type == "step.done" && ev.Step == "plan":
+			out = ev.Data["out"].(map[string]any)
+		case ev.Type == "step.started" && ev.Step == "build":
+			matrix = ev.Data["matrix"].(map[string]any)
+		}
+	}
+	if out["key"] != "is ***" || out["sha"] != sha || out["esc"] != "a [31mb" || fmt.Sprint(out["nested"]) != "map[k:[***]]" {
+		t.Errorf("step.done out: %+v", out)
+	}
+	if matrix["task"] != "***" {
+		t.Errorf("step.started matrix: %+v", matrix)
+	}
+}
+
 func writeWorkflow(t *testing.T, e *rigEnv, body string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(e.repo, ".laight", "workflows", "demo.yaml"), []byte(body), 0o644); err != nil {
