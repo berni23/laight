@@ -53,7 +53,8 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, "%v", err)
 	}
-	if code := beforeRun(w, p.Root, stdout, stderr); code != 0 {
+	secrets, code := beforeRun(w, p.Root, stdout, stderr)
+	if code != 0 {
 		return code
 	}
 	home, laight, err := homeAndBinary()
@@ -73,35 +74,36 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	if err := state.Create(home, r); err != nil {
 		return fail(stderr, "%v", err)
 	}
-	return startRun(home, laight, r, stdout, stderr)
+	return startRun(home, laight, r, secrets, stdout, stderr)
 }
 
 // beforeRun is what every run needs before it is created: tmux, and the credentials preflight.
-func beforeRun(w *spec.Workflow, root string, stdout, stderr io.Writer) int {
+// It returns the secrets the preflight read, for startRun.
+func beforeRun(w *spec.Workflow, root string, stdout, stderr io.Writer) (map[string]string, int) {
 	if _, err := tmux.Version(); err != nil {
-		return fail(stderr, "%v", err)
+		return nil, fail(stderr, "%v", err)
 	}
 	// Ctrl-C reaches the login (it shares the terminal), not a check (its own session): this
 	// stops the check, instead of leaving it behind with its timeout.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := preflight(ctx, w, root, interactive(), stdout)
+	secrets, err := preflight(ctx, w, root, interactive(), stdout)
 	stop()
 	if err != nil {
 		fmt.Fprintln(stderr, err)
-		return fail(stderr, "the run didn't start: it needs the access above")
+		return nil, fail(stderr, "the run didn't start: it needs the access above")
 	}
-	return 0
+	return secrets, 0
 }
 
 // startRun starts a created run's engine in a new tmux session, and follows it when there's a
-// terminal to follow it in.
-func startRun(home, laight string, r *state.Run, stdout, stderr io.Writer) int {
+// terminal to follow it in. secrets are the ones the preflight read, by name.
+func startRun(home, laight string, r *state.Run, secrets map[string]string, stdout, stderr io.Writer) int {
 	id := r.ID
 	srv := tmux.Server{Socket: state.Socket(home)}
 	// The engine gets the environment the preflight checked with: a window has the tmux server's,
 	// which is another shell's once laight's server is up for another run.
 	envFile := filepath.Join(state.Dir(home, id), "engine.env")
-	env := engineEnv(os.Environ(), home)
+	env := engineEnv(os.Environ(), home, secrets)
 	stale, err := srv.Stale(env)
 	if err == nil {
 		err = tmux.WriteEnv(envFile, env, stale)
@@ -126,9 +128,18 @@ func startRun(home, laight string, r *state.Run, stdout, stderr io.Writer) int {
 }
 
 // engineEnv is the environment of `laight run` for its engine (tmux.Environ), secrets included:
-// the engine renders the seats' `{{ secret }}` env.
-func engineEnv(environ []string, home string) map[string]string {
+// the engine renders the seats' `{{ secret }}` env. Each secret the preflight read is added as
+// its LAIGHT_SECRET_* (one already set wins: it is what the preflight read), so the engine finds
+// it there and never asks the keychain, where a prompt would wait unseen (#94). A name that
+// makes no variable name (`secret "a b"`) is left to the engine's own lookup.
+func engineEnv(environ []string, home string, secrets map[string]string) map[string]string {
 	env := tmux.Environ(environ)
+	for name, v := range secrets {
+		k := spec.SecretEnv(name)
+		if _, set := env[k]; !set && len(tmux.Environ([]string{k + "="})) == 1 {
+			env[k] = v
+		}
+	}
 	env["LAIGHT_HOME"] = home
 	return env
 }

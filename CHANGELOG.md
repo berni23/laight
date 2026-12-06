@@ -27,6 +27,10 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **Keychain secrets are read once, in your terminal** (#94): the preflight of `laight run`
+  hands each secret it read to the run, so the engine no longer asks the OS keychain again at
+  rig start, where a locked keychain's password prompt would wait with nobody to see it. A
+  keychain lookup that doesn't answer within 10 s now says so, instead of "secret not found".
 - **Agent outputs are redacted in events** (#25): what an agent passes to `laight done` (in
   `step.done`) and a matrix copy's values (in `step.started`) reach `events.jsonl` with the
   started seats' secret values, anything that looks like a token, and control characters
