@@ -13,19 +13,22 @@ that.
 
 ## Last session — 2026-12-29
 
-- **No item worked: a full scan to place the project.** Late M3: #64 is M3's only build item
-  left, M4 (`watch`, `show`, `doctor`) is not started, nothing is tagged. `make check` is green
-  on `main`.
-- Reconciled: #94 ticked on #115 (its §3 is now #25 and #94 done, six open).
+- **#95 done**: a seat's `setup:` runs in its own session (no terminal) and its process group
+  is stopped when it exits or the run is interrupted. Tests: `TestSetupOwnSessionAndLeftovers`,
+  `TestSetupStoppedWhole` (unit, real processes; not tried on a real Claude run).
+- **#130 filed**: a setup under way survives an engine killed outright (its pgid isn't in
+  `run.json`); after v0.1.
+- **Project scan**: late M3; #64 is M3's only build item left, M4 (`watch`, `show`, `doctor`)
+  is not started, nothing is tagged. #94 ticked on #115.
 
 ---
 
 ## Do this next
 
 Work **#115** top to bottom: it is the order. All of §1 and #64 wait on the maintainer (below),
-so the next buildable items are #115 §3, the cheap "should" items: **#95 next**, then #48 (now
-small: decide whether expression-named secrets deserve a cache, or close it), #102, #111, #76,
-#81. A `contract` change says in its PR how v1 files stay compatible.
+so the next buildable items are the rest of #115 §3, the cheap "should" items: **#48 next**
+(now small: decide whether expression-named secrets deserve a cache, or close it), then #102,
+#111, #76, #81. A `contract` change says in its PR how v1 files stay compatible.
 
 ---
 

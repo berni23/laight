@@ -349,6 +349,10 @@ pasted into a pane, and panes are logged.
 - **Launch prompts:** the folder-trust dialog and yolo's warning are accepted via `capture-pane`,
   only for laight's own worktrees; `~/.claude.json` is never written.
 - **Worktrees** start detached at `origin/<base>`; reviewers check PRs out detached.
+  A seat's `setup` runs once in its new worktree as a shell step runs: `sh -c` in its own
+  session with no terminal (one that prompts fails instead of hanging), without secrets, and
+  whatever it leaves running is stopped when it exits or the run is interrupted (#95). What a
+  seat needs running for its steps (a dev server) is started by the agent, not by `setup`.
 - **Who writes what:** only the engine writes `run.json`; `done` and hooks write their own files
   (`out/<step>-<hop>.json`, first write wins; the SessionStart hook's `seats/<seat>.ready`; the
   Stop hook's `seats/<seat>.idle` and `.stopped`; `inbox/`), which the engine polls (~500 ms).

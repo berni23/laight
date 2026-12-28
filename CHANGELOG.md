@@ -27,6 +27,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **A seat's `setup:` runs like a shell step** (#95): in its own session with no terminal, so a
+  setup that prompts fails instead of waiting in the engine window, and whatever it leaves running
+  (a dev server, a watcher) is stopped once it exits, or when the run is interrupted, instead
+  of outliving the run. A setup that started a background process for the seat's steps no
+  longer works: have the agent start it.
 - **Keychain secrets are read once, in your terminal** (#94): the preflight of `laight run`
   hands each secret it read to the run, so the engine no longer asks the OS keychain again at
   rig start, where a locked keychain's password prompt would wait with nobody to see it. A
