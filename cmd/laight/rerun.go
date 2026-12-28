@@ -81,7 +81,8 @@ func cmdRerun(args []string, stdout, stderr io.Writer) int {
 	if _, err := engine.Rerun(old, w, inputs, id, time.Now()); err != nil {
 		return fail(stderr, "%v", err)
 	}
-	if code := beforeRun(w, p.Root, stdout, stderr); code != 0 {
+	secrets, code := beforeRun(w, p.Root, stdout, stderr)
+	if code != 0 {
 		return code
 	}
 
@@ -109,7 +110,7 @@ func cmdRerun(args []string, stdout, stderr io.Writer) int {
 	}
 	state.Append(home, state.Event{Run: old.ID, Type: "run.rerun", Data: map[string]any{"as": id}})
 	fmt.Fprintf(stdout, "rerun of %s: %s\n", old.Short(), rerunPlan(r))
-	return startRun(home, laight, r, stdout, stderr)
+	return startRun(home, laight, r, secrets, stdout, stderr)
 }
 
 // rerunPlan says what a rerun keeps and what it starts again.

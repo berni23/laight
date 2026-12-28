@@ -354,7 +354,10 @@ pasted into a pane, and panes are logged.
   Stop hook's `seats/<seat>.idle` and `.stopped`; `inbox/`), which the engine polls (~500 ms).
   When a hop can't finish otherwise (crashed seat, objective that didn't render), the engine
   writes its `failed` out file itself, so every ending goes through routing.
-- **Secrets:** `{{ secret "x" }}` reads env `LAIGHT_SECRET_X`, then the OS keychain (service `laight`).
+- **Secrets:** `{{ secret "x" }}` reads env `LAIGHT_SECRET_X`, then the OS keychain (service
+  `laight`; 10 s to answer, and one that doesn't says so, not "not found": a locked keychain may
+  be waiting on a prompt). The preflight reads each one in the user's terminal, where that
+  prompt is seen, and hands it to the engine as `LAIGHT_SECRET_X` (§6.1, #94).
 - Every runtime is an adapter: `launch`, `ready`, `deliver`, `hooks`, and `detectBlocked(screen)`
   for runtimes without hooks.
 
@@ -391,7 +394,9 @@ an entry point (issue, ticket, prompt) into a brief, deny lists and credentials 
   `permissions` map without one, runs in `auto` (#74). A deny list is a backstop,
   not a fence: a command has many spellings (#76), so the forge protects the base branch too.
 - **Credentials are a preflight** (#62): `credentials: { <name>: { check, login? } }`.
-  `laight run` looks up every secret the env names (`{{ secret "x" }}` with a literal name) and
+  `laight run` looks up every secret the env names (`{{ secret "x" }}` with a literal name),
+  each once, and hands its value to the engine in its 0600 env file (#94), so the engine never
+  asks the keychain for one, where a locked keychain's prompt would wait unseen; it
   runs every `check` before the rig spins up; a failing one with a `login` runs it in the user's
   terminal (the one human moment, at the start) and checks again; otherwise the run doesn't
   start. Without a terminal there is no login: the check must already pass. A check runs as
@@ -579,7 +584,9 @@ it, and an expired item fell back to *deny*, never allow.
   `run.started|finished|failed|aborted` (`failed` carries the failure report, §6.3; `started`
   carries `rerun_of` for a rerun), `run.rerun` (on a red run, after its end: `as`, the rerun),
   `step.started|done|skipped|timeout|nudged` (what an agent wrote, `done`'s `out` and a copy's
-  `matrix` values, is scrubbed of every seat's secrets and of tokens, #25), `seat.up|down|crashed`, `permission.denied` (#61: `tool`,
+  `matrix` values, keys and numbers included, is scrubbed of the started seats' secrets, of tokens
+  and of control characters, #25; left out when a seat's secrets can't be read; the out files and
+  `run.json` keep it as written, for templates), `seat.up|down|crashed`, `permission.denied` (#61: `tool`,
   `input` redacted and cut, `by` laight or auto mode, auto mode's `reason`; the engine window
   prints each) and `assumption` (#64), `inbox.raised|answered` (parked; `answered` also covers an item that
   expired or was withdrawn, not only a human's answer), `hook.<name>` (session start and stop; a
@@ -771,7 +778,9 @@ on a `failed` item until #60 reversed that, 2026-11-02). Stopping siblings stays
 
 Secrets reach an agent or a shell step only as env vars (seat `env`, or a shell step's `env`),
 never in a rendered prompt or command line. A `LAIGHT_SECRET_*` the user exported reaches the
-credential checks (run with the user's environment) and the engine, which renders `{{ secret }}`;
+credential checks (run with the user's environment) and the engine, which renders `{{ secret }}`
+(and so does each secret the preflight read from the keychain, as its `LAIGHT_SECRET_*`, #94:
+the engine's mid-run checks see it too);
 never a seat window, a seat's `setup`, a shell step or laight's tmux server, whose environment
 every later window would inherit (#93; one an older laight's server holds is removed from it). Redact by key name and by pattern in `events.jsonl` and
 inbox details; a bare long run counts only when it mixes upper case, lower case and digits, so

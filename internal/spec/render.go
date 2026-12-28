@@ -54,17 +54,34 @@ func render(name, text string, data map[string]any, funcs template.FuncMap) (str
 	return b.String(), nil
 }
 
-// ErrNoSecret is what Secret wraps when it can't find a secret: an access problem, not a
-// template that is wrong. text/template keeps it reachable with errors.Is.
+// ErrNoSecret is what Secret's error matches (errors.Is) when it can't read a secret, because
+// none is found or the lookup timed out: an access problem, not a template that is wrong.
+// text/template keeps it reachable.
 var ErrNoSecret = errors.New("secret not found")
+
+// secretTimeout is the keychain lookup's limit: a locked keychain may wait on a password prompt.
+var secretTimeout = 10 * time.Second
+
+// unreadable is a secret lookup that didn't finish: errors.Is it ErrNoSecret, but its message
+// doesn't claim the secret is missing.
+type unreadable struct{ msg string }
+
+func (e unreadable) Error() string        { return e.msg }
+func (e unreadable) Is(target error) bool { return target == ErrNoSecret }
+
+// SecretEnv is the environment variable that holds the named secret: LAIGHT_SECRET_ and the
+// name in upper case, `-` and `.` as `_`.
+func SecretEnv(name string) string {
+	return "LAIGHT_SECRET_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(name))
+}
 
 // Secret returns the named secret. The error never contains the value.
 func Secret(name string) (string, error) {
-	env := "LAIGHT_SECRET_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(name))
+	env := SecretEnv(name)
 	if v, ok := os.LookupEnv(env); ok {
 		return v, nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), secretTimeout)
 	defer cancel()
 	var cmd *exec.Cmd
 	switch goruntime.GOOS {
@@ -74,8 +91,12 @@ func Secret(name string) (string, error) {
 		cmd = exec.CommandContext(ctx, "secret-tool", "lookup", "service", "laight", "account", name)
 	}
 	if cmd != nil {
-		if out, err := cmd.Output(); err == nil {
+		out, err := cmd.Output()
+		if err == nil {
 			return strings.TrimRight(string(out), "\r\n"), nil
+		}
+		if ctx.Err() != nil {
+			return "", unreadable{fmt.Sprintf("secret %q: the OS keychain didn't answer within %s (a locked keychain may be waiting on a password prompt): unlock it, or set %s", name, secretTimeout, env)}
 		}
 	}
 	return "", fmt.Errorf("secret %q not found: set %s or add it to the OS keychain (service laight, account %s): %w", name, env, name, ErrNoSecret)

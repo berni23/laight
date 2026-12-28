@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -746,11 +747,11 @@ func (e *Engine) redact(r *state.Run, f *state.Failure) {
 			e.logf("warning: %s: %v", f.Seat, err)
 		}
 	}
-	f.Reason = inbox.Scrub(inbox.Clean(f.Reason), secrets...)
+	f.Reason = inbox.Clean(inbox.Scrub(f.Reason, secrets...)) // scrub first: a cleaned secret no longer matches
 	if len(f.Reason) > 500 {
 		f.Reason = strings.ToValidUTF8(f.Reason[:500], "") + "…"
 	}
-	f.Detail = inbox.Scrub(inbox.Clean(f.Detail), secrets...)
+	f.Detail = inbox.Clean(inbox.Scrub(f.Detail, secrets...))
 }
 
 // agentWritten are the event fields that hold what an agent wrote: a step's `laight done`
@@ -786,13 +787,21 @@ func (e *Engine) scrubEvents(r *state.Run, events []state.Event) []state.Event {
 	return events
 }
 
-// runSecrets is every secret value the run's seats and the workflow's env render.
+// runSecrets is every secret value the env of the run's started seats and the workflow's env
+// render: only an agent that started can have read one. A seat that hasn't started may not
+// render yet (a matrix-only seat's env can use an earlier step's output), so it isn't read.
 func (e *Engine) runSecrets(r *state.Run) ([]string, bool) {
 	var all []string
-	for name := range r.Spec.Seats {
-		s, err := rig.Secrets(r, name)
+	read := map[string]bool{}
+	for name := range r.Seats {
+		base, _, _ := strings.Cut(name, "#") // every instance renders its seat's env the same
+		if read[base] || r.Spec.SeatOf(base) == nil {
+			continue
+		}
+		read[base] = true
+		s, err := rig.Secrets(r, base)
 		if err != nil {
-			e.logf("warning: %s: %v (its outputs are left out of events)", name, err)
+			e.logf("warning: %s: %v (agent outputs are left out of events)", base, err)
 			return nil, false
 		}
 		all = append(all, s...)
@@ -800,11 +809,18 @@ func (e *Engine) runSecrets(r *state.Run) ([]string, bool) {
 	return all, true
 }
 
-// scrubValue scrubs every string in v, a value decoded from JSON, keys included.
+// scrubValue scrubs every string in v, a value decoded from JSON, keys included. Secrets go
+// before control characters, as in inbox.Put: a cleaned secret no longer matches.
 func scrubValue(v any, secrets []string) any {
+	scrub := func(s string) string { return inbox.Clean(inbox.Scrub(s, secrets...)) }
 	switch v := v.(type) {
 	case string:
-		return inbox.Scrub(inbox.Clean(v), secrets...)
+		return scrub(v)
+	case json.Number: // a secret made of digits; "***" as a string, since a json.Number must be one
+		if s := scrub(string(v)); s != string(v) {
+			return s
+		}
+		return v
 	case []any:
 		out := make([]any, len(v))
 		for i, x := range v {
@@ -814,7 +830,7 @@ func scrubValue(v any, secrets []string) any {
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, x := range v {
-			out[inbox.Scrub(inbox.Clean(k), secrets...)] = scrubValue(x, secrets)
+			out[scrub(k)] = scrubValue(x, secrets)
 		}
 		return out
 	}

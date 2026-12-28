@@ -26,27 +26,33 @@ var loginCmd = func(dir, command string) error {
 // it has one and there is a terminal to log in from (the one human moment, at the start), and is
 // checked again. Any that still fails keeps the run from starting. When ctx ends (Ctrl-C), the
 // check under way is stopped and so is the preflight.
-func preflight(ctx context.Context, w *spec.Workflow, repo string, canLogin bool, stdout io.Writer) error {
+//
+// It returns the secrets it read, by name, for the engine (#94): read here, in the user's
+// terminal, a locked keychain's prompt is seen; read by the engine, nobody would see it.
+func preflight(ctx context.Context, w *spec.Workflow, repo string, canLogin bool, stdout io.Writer) (map[string]string, error) {
 	names := slices.Sorted(maps.Keys(w.Credentials))
 	secrets := w.SecretNames()
 	if len(names) == 0 && len(secrets) == 0 {
-		return nil
+		return nil, nil
 	}
 	fmt.Fprintln(stdout, "preflight:")
 	var errs []error
+	read := map[string]string{}
 	for _, s := range secrets {
-		if _, err := spec.Secret(s); err != nil {
+		v, err := spec.Secret(s)
+		if err != nil {
 			fmt.Fprintf(stdout, "  ✕ secret %s\n", s)
 			errs = append(errs, err)
 			continue
 		}
+		read[s] = v
 		fmt.Fprintf(stdout, "  ✓ secret %s\n", s)
 	}
 	for _, name := range names {
 		c := w.Credentials[name]
 		err := engine.CheckCredential(ctx, repo, c)
 		if ctx.Err() != nil {
-			return fmt.Errorf("preflight interrupted at credential %s", name)
+			return nil, fmt.Errorf("preflight interrupted at credential %s", name)
 		}
 		if err != nil && c.Login != "" && canLogin {
 			fmt.Fprintf(stdout, "  ✕ credential %s: %v\n    logging in: %s\n", name, err, c.Login)
@@ -57,7 +63,7 @@ func preflight(ctx context.Context, w *spec.Workflow, repo string, canLogin bool
 				err = engine.CheckCredential(ctx, repo, c)
 			}
 			if ctx.Err() != nil {
-				return fmt.Errorf("preflight interrupted at credential %s", name)
+				return nil, fmt.Errorf("preflight interrupted at credential %s", name)
 			}
 		}
 		if err != nil {
@@ -74,5 +80,8 @@ func preflight(ctx context.Context, w *spec.Workflow, repo string, canLogin bool
 		}
 		fmt.Fprintf(stdout, "  ✓ credential %s\n", name)
 	}
-	return errors.Join(errs...)
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	return read, nil
 }
