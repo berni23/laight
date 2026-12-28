@@ -16,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/berni23/laight/internal/inbox"
@@ -561,6 +562,10 @@ func git(ctx context.Context, repo string, args ...string) error {
 	return nil
 }
 
+// setupGrace is how long a setup's process group gets between SIGTERM and SIGKILL.
+var setupGrace = 5 * time.Second
+
+// setup runs a seat's setup command in its new worktree, output to logFile.
 func setup(ctx context.Context, dir, cmd, logFile string) error {
 	f, err := os.OpenFile(logFile, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -571,7 +576,16 @@ func setup(ctx context.Context, dir, cmd, logFile string) error {
 	c.Dir, c.Stdout, c.Stderr = dir, f, f
 	// Its log is not redacted: no secret, as for the seat (§12.4).
 	c.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, tmux.SecretPrefix) })
-	if err := c.Run(); err != nil {
+	// Its own session, as a shell step's: no terminal for a prompt to stop on, and a process
+	// group, so an interrupted setup and whatever a finished one left running are stopped whole.
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGTERM) }
+	c.WaitDelay = setupGrace
+	err = c.Run()
+	if c.Process != nil {
+		proc.StopGroup(c.Process.Pid, setupGrace)
+	}
+	if err != nil {
 		b, _ := os.ReadFile(logFile)
 		return fmt.Errorf("setup %q failed (%v):\n%s", cmd, err, tail(string(b), 15))
 	}

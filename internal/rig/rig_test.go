@@ -1,11 +1,13 @@
 package rig
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -166,5 +168,81 @@ func TestSecrets(t *testing.T) {
 	w.Seats["a"].Env["C"] = `{{ secret "laight-test-missing-xyz" }}`
 	if got, err := Secrets(r, "a"); err == nil {
 		t.Errorf("a missing secret: %v, no error", got)
+	}
+}
+
+// alive waits up to a second for process pid to be gone, and reports whether it still runs.
+func alive(pid int) bool {
+	for range 20 {
+		if syscall.Kill(pid, 0) != nil {
+			return false
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return true
+}
+
+// leftover reads the pid a setup command wrote to file, waiting for it to appear.
+func leftover(t *testing.T, file string) int {
+	t.Helper()
+	for range 100 {
+		if b, err := os.ReadFile(file); err == nil && strings.HasSuffix(string(b), "\n") {
+			pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { syscall.Kill(pid, syscall.SIGKILL) })
+			return pid
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("setup never wrote %s", file)
+	return 0
+}
+
+// A seat's setup runs in its own session, with no terminal for a prompt to stop on, and what
+// it leaves running (a dev server, a watcher) is stopped once it exits (#95).
+func TestSetupOwnSessionAndLeftovers(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "setup.log")
+	// A session leader's process group is its own pid; a child of the test's isn't.
+	if err := setup(context.Background(), dir, `[ "$(ps -o pgid= -p $$ | tr -d ' ')" = "$$" ]`, log); err != nil {
+		t.Errorf("setup doesn't lead its own process group: %v", err)
+	}
+	if err := setup(context.Background(), dir, "sleep 300 & echo $! > pid", log); err != nil {
+		t.Fatal(err)
+	}
+	if pid := leftover(t, filepath.Join(dir, "pid")); alive(pid) {
+		t.Errorf("what setup left running (pid %d) outlived it", pid)
+	}
+	// A failing setup's leftovers go too, and the error still shows its output.
+	err := setup(context.Background(), dir, "sleep 300 & echo $! > pid2; echo boom; exit 3", log)
+	if err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("failed setup: %v", err)
+	}
+	if pid := leftover(t, filepath.Join(dir, "pid2")); alive(pid) {
+		t.Errorf("what a failed setup left running (pid %d) outlived it", pid)
+	}
+}
+
+// An interrupted run (Ctrl-C, abort) stops a setup under way, children included.
+func TestSetupStoppedWhole(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- setup(ctx, dir, "sleep 300 & echo $! > pid; wait", filepath.Join(dir, "setup.log")) }()
+	pid := leftover(t, filepath.Join(dir, "pid"))
+	cancel()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("an interrupted setup reported success")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("setup didn't stop when its context ended")
+	}
+	if alive(pid) {
+		t.Errorf("setup's child (pid %d) outlived the interrupt", pid)
 	}
 }
