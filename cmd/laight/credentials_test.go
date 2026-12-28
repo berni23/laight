@@ -134,22 +134,24 @@ func TestRunRefusedByPreflight(t *testing.T) {
 	}
 }
 
-// A seat whose secret can't be found at rig start (here named by an expression, which the
-// preflight can't look up) fails the run as credential, naming the seat, its reason scrubbed.
+// A seat whose secret can't be found at rig start fails the run as credential, naming the seat,
+// its reason scrubbed. Here its name makes no variable name: the preflight reads it from the
+// caller's environment, which can hold such a name, but can't hand it to the engine.
 func TestEngineSeatSecretMissing(t *testing.T) {
 	e := newRigEnv(t, "")
+	t.Setenv(spec.SecretEnv("laight-test-no such-secret"), "x")
 	writeWorkflow(t, e, fakeWorkflow(e.bin, `seats:
   a:
     runtime: shell
     command: sh
     cwd: repo
-    env: { TOK: '{{ secret (print "laight-test-no-" "such-secret") }}' }
+    env: { TOK: '{{ secret "laight-test-no such-secret" }}' }
 steps:
   - { id: one, seat: a, objective: '"$L" done handoff' }
 `))
 	e.mustLaight("run", "demo")
 	r := e.waitFailed(e.onlyRun().ID, state.KindCredential)
-	if r.Failure.Seat != "a" || !strings.Contains(r.Failure.Reason, `secret "laight-test-no-such-secret" not found`) {
+	if r.Failure.Seat != "a" || !strings.Contains(r.Failure.Reason, `secret "laight-test-no such-secret" not found`) {
 		t.Errorf("failure %+v", r.Failure)
 	}
 }

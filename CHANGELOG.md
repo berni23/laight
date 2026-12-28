@@ -27,6 +27,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **A secret's name is a literal** (#48): `validate` rejects `secret` called with anything but
+  a quoted name (`{{ secret (print "gh-" .matrix.repo) }}`, `{{ "x" | secret }}`). Such a
+  secret was never read before the rig started, so a locked keychain's prompt waited where
+  nobody saw it, and the engine asked the keychain again each time it redacted a log. Write
+  the name out: `{{ secret "gh-this-repo" }}`.
 - **A seat's `setup:` runs like a shell step** (#95): in its own session with no terminal, so a
   setup that prompts fails instead of waiting in the engine window, and whatever it leaves running
   (a dev server, a watcher) is stopped once it exits, or when the run is interrupted, instead

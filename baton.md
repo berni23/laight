@@ -11,24 +11,23 @@ that.
 
 ---
 
-## Last session — 2026-12-29
+## Last session — 2026-12-29 (2)
 
-- **#95 done**: a seat's `setup:` runs in its own session (no terminal) and its process group
-  is stopped when it exits or the run is interrupted. Tests: `TestSetupOwnSessionAndLeftovers`,
-  `TestSetupStoppedWhole` (unit, real processes; not tried on a real Claude run).
-- **#130 filed**: a setup under way survives an engine killed outright (its pgid isn't in
-  `run.json`); after v0.1.
-- **Project scan**: late M3; #64 is M3's only build item left, M4 (`watch`, `show`, `doctor`)
-  is not started, nothing is tagged. #94 ticked on #115.
+- **#48 done**, by removing the case instead of caching it: `validate` rejects a `secret`
+  whose name isn't a literal, so the preflight reads every secret and the engine never asks
+  the keychain (#94 does the rest). Tests: five cases in `TestLoadProblems`;
+  `TestEngineSeatSecretMissing` now uses a name that makes no variable name (the one case
+  the engine still looks up itself). Unit and fake-runtime tests only.
+- **#95 done** (session before): a seat's `setup:` has its own session, leftovers stopped;
+  #130 filed for an engine killed outright mid-setup.
 
 ---
 
 ## Do this next
 
 Work **#115** top to bottom: it is the order. All of §1 and #64 wait on the maintainer (below),
-so the next buildable items are the rest of #115 §3, the cheap "should" items: **#48 next**
-(now small: decide whether expression-named secrets deserve a cache, or close it), then #102,
-#111, #76, #81. A `contract` change says in its PR how v1 files stay compatible.
+so the next buildable items are the rest of #115 §3, the cheap "should" items: **#102 next**,
+then #111, #76, #81. A `contract` change says in its PR how v1 files stay compatible.
 
 ---
 
@@ -37,6 +36,8 @@ so the next buildable items are the rest of #115 §3, the cheap "should" items: 
 - **v0.1 design calls** (#115 §1), the critical path to the tag: the v1 naming/defaults pass
   (#110); `human.mode`'s default or a required `human:` (#64); deny-rule syntax vs non-Claude
   runtimes (#106); then STABILITY.md (#105), written once #110 settles the vocabulary.
+- #48 tightened the contract (a computed `secret` name no longer validates): say so if you
+  want per-matrix secret names back; adding them later is additive.
 - Triage #120 (the engine window prints a gate's `ask` unscrubbed) and #119: neither has a
   `v0.1` label, and #120 is a security bug.
 - `CLAUDE.md` §9 says "~2,000 lines before M4"; the tree is ~8,300 non-test lines. Restate or
