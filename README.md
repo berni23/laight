@@ -119,6 +119,11 @@ credentials:
   listed in the run's report and the PR. Or the step fails, the question as its reason.
 - **Permissions** are never asked mid-run: a deny rule blocks, auto mode judges the rest, and a
   request that would need a human is denied and recorded.
+  A deny list is a backstop, not a fence: a rule matches a command as it is written, and a
+  command has many spellings (`git -C . push --force`, `git push -fu`), so no list catches
+  them all. What must never happen needs a guard outside the run too: **protect the base
+  branch on your forge** (no force pushes, changes through pull requests only), and give the
+  agents credentials that can't do more than the run needs.
 - **Logins** happen in your terminal before the agents start, not halfway through: `laight run`
   runs every `check`, and the `login` of any that fails. A step that fails mid-run while a check
   fails says so: the run's report blames the credential, not the agent.
