@@ -162,3 +162,27 @@ func TestVersionFrom(t *testing.T) {
 		}
 	}
 }
+
+// Inside a git hook or `rebase -x` the calling shell names its repo in GIT_DIR, which `git -C`
+// doesn't override: init works on the repo it is run in, with that repo's branch (#102).
+func TestInitIgnoresCallerGitDir(t *testing.T) {
+	other := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", "-b", "theirs", other).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	dir := gitRepo(t)
+	t.Setenv("LAIGHT_HOME", t.TempDir())
+	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+	t.Setenv("GIT_WORK_TREE", other)
+	runOK(t, "init")
+	b, err := os.ReadFile(filepath.Join(dir, ".laight", "workflows", "issue-cycle.yaml"))
+	if err != nil {
+		t.Fatalf("init wrote nothing in the repo it ran in: %v", err)
+	}
+	if !strings.Contains(string(b), "base: main") {
+		t.Errorf("base isn't this repo's branch:\n%s", b)
+	}
+	if _, err := os.Stat(filepath.Join(other, ".laight")); err == nil {
+		t.Error("init wrote into the caller's repo")
+	}
+}

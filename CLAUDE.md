@@ -328,7 +328,8 @@ pasted into a pane, and panes are logged.
   Claude Code's session variables (`CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, its messaging token…;
   not the user's `CLAUDE_CODE_*` settings) and git's repo-local ones (`git rev-parse
   --local-env-vars`), which would make a seat a child of the caller's session or point its git
-  at the caller's repo. Ready when the `SessionStart` hook reports it (fallback:
+  at the caller's repo. laight's own git commands drop the git ones too (#102): `git -C <dir>`
+  doesn't override `GIT_DIR`. Ready when the `SessionStart` hook reports it (fallback:
   prompt glyph via `capture-pane`, timeout).
 - **Give a step:** `tmux load-buffer` + `paste-buffer -p` (bracketed paste) + `Enter`. Never
   `send-keys` long text.

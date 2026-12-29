@@ -246,3 +246,21 @@ func TestSetupStoppedWhole(t *testing.T) {
 		t.Errorf("setup's child (pid %d) outlived the interrupt", pid)
 	}
 }
+
+// The rig's git commands work on the repo they name, whatever GIT_DIR the calling shell holds
+// (`laight abort` from a git hook, #102).
+func TestGitIgnoresCallerGitDir(t *testing.T) {
+	repo, other := t.TempDir(), t.TempDir()
+	for _, d := range []string{repo, other} {
+		if out, err := exec.Command("git", "init", "-q", d).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v %s", err, out)
+		}
+	}
+	if out, err := exec.Command("git", "-C", repo, "config", "laight.mark", "1").CombinedOutput(); err != nil {
+		t.Fatalf("git config: %v %s", err, out)
+	}
+	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+	if err := git(context.Background(), repo, "config", "--get", "laight.mark"); err != nil {
+		t.Errorf("git ran on the caller's repo: %v", err)
+	}
+}

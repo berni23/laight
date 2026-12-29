@@ -551,7 +551,9 @@ func baseRef(ctx context.Context, repo, base string, logf func(string, ...any)) 
 }
 
 func git(ctx context.Context, repo string, args ...string) error {
-	out, err := exec.CommandContext(ctx, "git", append([]string{"-C", repo}, args...)...).CombinedOutput()
+	c := exec.CommandContext(ctx, "git", append([]string{"-C", repo}, args...)...)
+	c.Env = tmux.GitEnv(os.Environ()) // `laight abort` in a git hook must not follow its GIT_DIR (#102)
+	out, err := c.CombinedOutput()
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
 		if msg == "" {

@@ -12,6 +12,7 @@ import (
 	"github.com/berni23/laight/internal/scaffold"
 	"github.com/berni23/laight/internal/spec"
 	"github.com/berni23/laight/internal/state"
+	"github.com/berni23/laight/internal/tmux"
 	"github.com/berni23/laight/schema"
 )
 
@@ -127,8 +128,16 @@ func warnUnread(p *spec.Project, w io.Writer) {
 	}
 }
 
+// gitCmd is a git command on the repo at dir, whatever repo the calling shell's GIT_DIR names
+// (inside a git hook or `rebase -x`, #102).
+func gitCmd(dir string, args ...string) *exec.Cmd {
+	c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	c.Env = tmux.GitEnv(os.Environ())
+	return c
+}
+
 func gitRoot(dir string) (string, error) {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	out, err := gitCmd(dir, "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok && len(ee.Stderr) > 0 {
 			return "", fmt.Errorf("%s", strings.TrimSpace(string(ee.Stderr)))
@@ -140,12 +149,12 @@ func gitRoot(dir string) (string, error) {
 
 // defaultBranch is origin's default branch, else the current branch, else main.
 func defaultBranch(root string) string {
-	if out, err := exec.Command("git", "-C", root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").Output(); err == nil {
+	if out, err := gitCmd(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").Output(); err == nil {
 		if b := strings.TrimPrefix(strings.TrimSpace(string(out)), "origin/"); b != "" {
 			return b
 		}
 	}
-	if out, err := exec.Command("git", "-C", root, "symbolic-ref", "--quiet", "--short", "HEAD").Output(); err == nil {
+	if out, err := gitCmd(root, "symbolic-ref", "--quiet", "--short", "HEAD").Output(); err == nil {
 		if b := strings.TrimSpace(string(out)); b != "" {
 			return b
 		}
