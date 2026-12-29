@@ -13,18 +13,19 @@ that.
 
 ## Last session — 2026-12-29 (5)
 
-- **#76, its v0.1 part, done**: the README now says a deny list is a backstop and to protect
-  the base branch on the forge (the scaffold and §6.1 already did). Docs only. The issue stays
-  open for its design question (below).
-- **#111 done** (session before): minimum Claude Code 2.1.319, checked in the preflight.
+- **#81 done**: the review prompts (`.claude/agents/code-reviewer.md`, `/check-cr`) judge a
+  change against the unattended rule (nobody blocked on a human who wasn't asked; a run ends
+  green or red and a red one says why; no secret in a failure report), not the inbox rule.
+  `/pickup` and CONTRIBUTING.md name requirement 4 as it is now. Prompts only: no code.
+- **#76 done** (session before): the README says a deny list is a backstop and to protect the
+  base branch. Dependabot's `x/sys` 0.51.0 and `x/term` 0.49.0 are on `main` (#128).
 
 ---
 
 ## Do this next
 
-Work **#115** top to bottom: it is the order. All of §1 and #64 wait on the maintainer (below),
-so the next buildable items are the rest of #115 §3, the cheap "should" items: **#81 next**,
-the last of them; after it everything left on #115 waits on the maintainer or is §4 (ship).
+#115 §3 is done: **nothing buildable is left until the maintainer decides §1** (below). With a
+decision in hand, work #115 top to bottom: #110, then #64's build, #106, #105, then §4 (ship).
 A `contract` change says in its PR how v1 files stay compatible.
 
 ---

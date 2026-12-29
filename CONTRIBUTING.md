@@ -16,7 +16,7 @@ any code right now, so design feedback is as valuable as a PR.
 ## Ground rules
 
 laight has four hard requirements (see [CLAUDE.md](CLAUDE.md)): **lightweight** (no daemon, server,
-database or open port), **tmux**, **isolated runs**, and **one human channel**. A change that
+database or open port), **tmux**, **isolated runs**, and **unattended by design**. A change that
 weakens one of them won't be merged, however useful, so open an issue first for anything larger
 than a fix.
 
