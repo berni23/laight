@@ -401,6 +401,13 @@ an entry point (issue, ticket, prompt) into a brief, deny lists and credentials 
   `default` mode, where every call not allowed in advance is denied. A seat with no mode, or a
   `permissions` map without one, runs in `auto` (#74). A deny list is a backstop,
   not a fence: a command has many spellings (#76), so the forge protects the base branch too.
+- **Claude Code has a minimum version** (#111): 2.1.319, the newest version a behaviour laight
+  relies on was checked on (§12.2). When the workflow has a claude-code seat, `laight run`
+  runs `claude --version` first, with the environment its seats get, and doesn't start on an
+  older one or with no `claude` on `PATH`; a version it can't read is said and the run goes on
+  (a changed output must not stop every run). A seat with a `PATH` of its own in `env` isn't
+  checked: its `claude` may be another. The minimum goes up when laight comes to rely on
+  something newer, never to follow Claude's releases.
 - **Credentials are a preflight** (#62): `credentials: { <name>: { check, login? } }`.
   `laight run` looks up every secret the env names (`{{ secret "x" }}` with a literal name),
   each once, and hands its value to the engine in its 0600 env file (#94), so the engine never

@@ -11,27 +11,29 @@ that.
 
 ---
 
-## Last session — 2026-12-29 (3)
+## Last session — 2026-12-29 (4)
 
-- **#102 done**: laight's own git commands (`init`'s root and default branch, every git call
-  in `internal/rig`) run without git's repo-local variables (`tmux.GitEnv`). The issue named
-  `laight run`'s root lookup; that no longer uses git (`spec.FindProject` walks folders), so
-  what was left was `init` and the rig's worktree commands. Tests: one per package, each
-  failing without the fix; `make check` passes. Not tried from a real git hook.
-- **#48 and #95 done** (sessions before); both ticked on #115.
+- **#111 done**: `runtime.MinClaude` (2.1.319) and `runtime.CheckClaude`, run first in the
+  preflight when a claude-code seat uses the run's `PATH`. Too old or no `claude`: the run
+  doesn't start; unreadable version: said, not refused. Spec: §6.1. Tests use fake `claude`
+  scripts; the real 2.1.352 here reads as supported; the suite passes with no `claude` on
+  `PATH`. No run was started on an old Claude Code. `laight doctor` (M4) reuses the check.
+- **#102 done** (session before): laight's own git commands drop the caller's `GIT_DIR`.
 
 ---
 
 ## Do this next
 
 Work **#115** top to bottom: it is the order. All of §1 and #64 wait on the maintainer (below),
-so the next buildable items are the rest of #115 §3, the cheap "should" items: **#111 next**,
-then #76, #81. A `contract` change says in its PR how v1 files stay compatible.
+so the next buildable items are the rest of #115 §3, the cheap "should" items: **#76 next**,
+then #81. A `contract` change says in its PR how v1 files stay compatible.
 
 ---
 
 ## Waiting on the user
 
+- #111 picked 2.1.319 as the minimum Claude Code (the newest version a behaviour was checked
+  on). Say so if you'd rather a lower floor: nothing older was ever tested.
 - **v0.1 design calls** (#115 §1), the critical path to the tag: the v1 naming/defaults pass
   (#110); `human.mode`'s default or a required `human:` (#64); deny-rule syntax vs non-Claude
   runtimes (#106); then STABILITY.md (#105), written once #110 settles the vocabulary.

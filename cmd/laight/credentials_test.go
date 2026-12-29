@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/berni23/laight/internal/runtime"
 	"github.com/berni23/laight/internal/spec"
 	"github.com/berni23/laight/internal/state"
 	"github.com/berni23/laight/internal/tmux"
@@ -282,5 +284,50 @@ func TestEngineEnvLoads(t *testing.T) {
 	out, err := exec.Command("sh", "-c", tmux.EnvCmd(file, `echo "$FOO $LAIGHT_HOME"`)).CombinedOutput()
 	if err != nil || strings.TrimSpace(string(out)) != "bar /h" {
 		t.Fatalf("env file didn't load: %v\n%s", err, out)
+	}
+}
+
+// A run with a claude-code seat checks Claude Code's version first (#111): too old, or none,
+// and it doesn't start; a version laight can't read is said, not refused.
+func TestPreflightClaudeVersion(t *testing.T) {
+	old := claudeVersion
+	t.Cleanup(func() { claudeVersion = old })
+	calls := 0
+	stand := func(v string, err error) {
+		claudeVersion = func(context.Context) (string, error) { calls++; return v, err }
+	}
+	claude := &spec.Workflow{Seats: map[string]*spec.Seat{"impl": {Runtime: "claude-code"}, "sh": {Runtime: "shell"}}}
+	run := func(w *spec.Workflow) (string, error) {
+		var out bytes.Buffer
+		_, err := preflight(context.Background(), w, t.TempDir(), false, &out)
+		return out.String(), err
+	}
+
+	stand("2.1.352", nil)
+	if out, err := run(claude); err != nil || !strings.Contains(out, "✓ claude-code 2.1.352") {
+		t.Errorf("supported: %v\n%s", err, out)
+	}
+	stand("2.1.100", errors.New("version 2.1.100 is older than 2.1.319"))
+	if out, err := run(claude); err == nil || !strings.Contains(err.Error(), "claude-code: version 2.1.100 is older") || !strings.Contains(out, "✕ claude-code") {
+		t.Errorf("old: %v\n%s", err, out)
+	}
+	stand("", runtime.ErrNoVersion)
+	if out, err := run(claude); err != nil || !strings.Contains(out, "? claude-code") {
+		t.Errorf("unreadable: %v\n%s", err, out)
+	}
+
+	// No seat whose Claude Code the preflight can check: a shell seat, or a PATH of its own.
+	calls = 0
+	stand("", errors.New("must not run"))
+	for _, w := range []*spec.Workflow{
+		{Seats: map[string]*spec.Seat{"sh": {Runtime: "shell"}}},
+		{Seats: map[string]*spec.Seat{"impl": {Runtime: "claude-code", Env: spec.StringMap{"PATH": "/opt/claude/bin"}}}},
+	} {
+		if out, err := run(w); err != nil || out != "" {
+			t.Errorf("unchecked: %v\n%s", err, out)
+		}
+	}
+	if calls != 0 {
+		t.Errorf("checked %d times", calls)
 	}
 }
