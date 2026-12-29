@@ -32,6 +32,15 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **The v1 vocabulary pass** (#110), before `version: 1` is frozen:
+  - The permission mode `default` is now **`manual`** (`permissions: manual`): it was never
+    the default, `auto` is. `permissions: default` no longer validates.
+  - **`timeouts.step` defaults to `90m`**: a step with no timeout of its own that goes quiet
+    that long fails with kind `timeout`, so a hung step ends the run instead of holding it
+    for ever. `timeouts: { step: 0s }` (or a step's `timeout: 0s`) means never timed, as
+    having no timeout did before. Gates are still never timed.
+  - `runtime: codex` no longer validates: it passed `validate` and failed at `laight run`.
+    It comes back when the Codex runtime is built.
 - **A secret's name is a literal** (#48): `validate` rejects `secret` called with anything but
   a quoted name (`{{ secret (print "gh-" .matrix.repo) }}`, `{{ "x" | secret }}`). Such a
   secret was never read before the rig started, so a locked keychain's prompt waited where

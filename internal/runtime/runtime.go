@@ -52,7 +52,7 @@ func For(name string) (Runtime, error) {
 type claude struct{}
 
 // permissionModes maps a seat's `permissions` to Claude's --permission-mode.
-var permissionModes = map[string]string{"default": "manual", "auto": "auto", "yolo": "bypassPermissions"}
+var permissionModes = map[string]string{"manual": "manual", "auto": "auto", "yolo": "bypassPermissions"}
 
 func (claude) Command(l Launch) string {
 	argv := []string{"claude", "--session-id", l.SessionID}
