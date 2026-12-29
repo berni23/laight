@@ -151,6 +151,13 @@ each step's events and agent log, and a red run's failure report: the step, the 
 denied requests and the assumptions made. Already today, every run writes an append-only
 `events.jsonl` (steps, exits, hooks, denied requests) and a full log of every pane.
 
+## Stability
+
+Workflow files say `version: 1`, and one that validates keeps validating and meaning the same
+in later releases. [STABILITY.md](STABILITY.md) lists what is stable (the workflow fields and
+their defaults, templates, the commands) and what is still experimental (the run folder under
+`~/.laight/`).
+
 ## Contributing
 
 laight is open source under the [Apache 2.0 licence](LICENSE) and contributions are welcome:

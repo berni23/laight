@@ -391,6 +391,10 @@ func applyDefaults(w *Workflow) {
 	if w.LoopGuards.MaxHops == 0 {
 		w.LoopGuards.MaxHops = DefaultMaxHops
 	}
+	if w.Timeouts.Step == nil { // #110: a hung step must end the run; `0s` opts out
+		d := DefaultStepTimeout
+		w.Timeouts.Step = &d
+	}
 	if w.OnFinish.Success == "" {
 		w.OnFinish.Success = "destroy"
 	}
@@ -408,7 +412,7 @@ func applyDefaults(w *Workflow) {
 			s.Session = "resume"
 		}
 		if s.Permissions.Mode == "" {
-			s.Permissions.Mode = "auto" // #74: nobody answers a prompt, so `default` denies them all
+			s.Permissions.Mode = "auto" // #74: nobody answers a prompt, so `manual` denies them all
 		}
 	}
 	for _, st := range w.Steps {
@@ -435,8 +439,8 @@ func applyDefaults(w *Workflow) {
 		if len(st.Matrix) > 0 && st.MaxParallel == 0 {
 			st.MaxParallel = DefaultMaxParallel
 		}
-		if st.Timeout == nil && st.Type != TypeGate && w.Timeouts.Step != 0 { // a gate already waits on a human
-			d := w.Timeouts.Step
+		if st.Timeout == nil && st.Type != TypeGate { // a gate already waits on a human
+			d := *w.Timeouts.Step
 			st.Timeout = &d
 		}
 	}
