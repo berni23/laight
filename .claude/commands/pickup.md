@@ -16,7 +16,7 @@ which one.
 **`CLAUDE.md`** is the spec, and it is loaded automatically, which is exactly why it gets skimmed.
 Once you know which item you are on, go back and **read the sections that touch it properly**: the
 four hard requirements at the top, the section the item implements (§3 YAML, §4 layout, §5 driving
-a seat, §6 the human channel…), and §11. Most defects are an interaction between a change and one of
+a seat, §6 humans before the run…), and §11. Most defects are an interaction between a change and one of
 those rules, not a mistake inside the hunk. Read `CLAUDE.local.md` too if it exists.
 
 Then `baton.md`. `CLAUDE.md` is what laight must be; the baton is what is in flight right now.

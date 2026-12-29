@@ -78,8 +78,9 @@ Skip threads that are already resolved or already answered, and note how many yo
 For each finding, decide and say which of these it is:
 
 - **Real** — reproduce it against the current working tree first. Name the concrete failure: inputs
-  or state → wrong output, crash, orphaned process or session, user's tmux touched, secret leaked,
-  agent blocked with no inbox item.
+  or state → wrong output, crash, orphaned process or session, user's tmux touched, secret leaked
+  (a failure report included), agent blocked on a human nobody was asked for, run that ends neither
+  green nor red or red without saying why.
 - **Already fixed locally** — live in the PR diff, fixed in the tree. Not work; the branch needs
   pushing. Name the commit.
 - **Wrong** — the reviewer missed a rule in `CLAUDE.md`, a test that already pins it, or the reason
