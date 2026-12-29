@@ -11,22 +11,21 @@ that.
 
 ---
 
-## Last session — 2026-12-29 (4)
+## Last session — 2026-12-29 (5)
 
-- **#111 done**: `runtime.MinClaude` (2.1.319) and `runtime.CheckClaude`, run first in the
-  preflight when a claude-code seat uses the run's `PATH`. Too old or no `claude`: the run
-  doesn't start; unreadable version: said, not refused. Spec: §6.1. Tests use fake `claude`
-  scripts; the real 2.1.352 here reads as supported; the suite passes with no `claude` on
-  `PATH`. No run was started on an old Claude Code. `laight doctor` (M4) reuses the check.
-- **#102 done** (session before): laight's own git commands drop the caller's `GIT_DIR`.
+- **#76, its v0.1 part, done**: the README now says a deny list is a backstop and to protect
+  the base branch on the forge (the scaffold and §6.1 already did). Docs only. The issue stays
+  open for its design question (below).
+- **#111 done** (session before): minimum Claude Code 2.1.319, checked in the preflight.
 
 ---
 
 ## Do this next
 
 Work **#115** top to bottom: it is the order. All of §1 and #64 wait on the maintainer (below),
-so the next buildable items are the rest of #115 §3, the cheap "should" items: **#76 next**,
-then #81. A `contract` change says in its PR how v1 files stay compatible.
+so the next buildable items are the rest of #115 §3, the cheap "should" items: **#81 next**,
+the last of them; after it everything left on #115 waits on the maintainer or is §4 (ship).
+A `contract` change says in its PR how v1 files stay compatible.
 
 ---
 
@@ -49,6 +48,8 @@ then #81. A `contract` change says in its PR how v1 files stay compatible.
 - Close #43? Obsolete since #63 (comment there).
 - Render `.base` in deny rules (`Bash(git push * {{ .base }})`), so a changed `base:` keeps its
   push protection? Still undecided (2026-11-14); `validate` rejects templates in rules for now.
-- Protect `dev` and `main` on GitHub (#76): they aren't today.
+- #76 stays open: should laight go further than docs (a shell-aware `PreToolUse` check for
+  force push and push to base, or a hint when the base branch is unprotected)? If not for
+  v0.1, relabel it. And protect `dev` and `main` on GitHub: they aren't today.
 - #17 (shell step `cwd`) waits for a workflow that needs it.
 - #88: on the next supervised `background-hang` run, check `pgrep -fl "ping -c 900"` once it's red.
