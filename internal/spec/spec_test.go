@@ -371,7 +371,7 @@ func TestPermissionChecks(t *testing.T) {
 		// #79 review 2: a seat that runs no claude-code agent step has no exit to guard.
 		{"shell seat denying failed", func(s string) string {
 			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: { mode: auto, deny: [\"Bash(laight done failed)\"] }\n", 1)
-		}, "only applies to claude-code", "forbids"},
+		}, "can't enforce a deny list", "forbids"},
 		// #74: a map without a mode, or no permissions at all, is auto mode: nothing to warn about.
 		{"empty permissions map stays quiet", func(s string) string {
 			return strings.Replace(s, "permissions: auto", "permissions: {}", 1)
@@ -388,10 +388,28 @@ func TestPermissionChecks(t *testing.T) {
 		// #78 review 3: claude-code advice stays off other runtimes.
 		{"shell seat in manual mode", func(s string) string {
 			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: { mode: manual, deny: [\"Bash(rm *)\"] }\n", 1)
-		}, "only applies to claude-code", "permissions manual"},
+		}, "can't enforce a deny list", "permissions manual"},
 		{"shell seat with yolo", func(s string) string {
 			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: yolo\n", 1)
-		}, "", "runs every command unasked"},
+		}, "can't enforce permissions yolo", "runs every command unasked"},
+		// #106: what a runtime can't enforce is rejected, not ignored; `none` says so.
+		{"shell seat alone", func(s string) string {
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat, 1)
+		}, "", "enforce"},
+		{"shell seat with none", func(s string) string {
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: none\n", 1)
+		}, "", "enforce"},
+		{"workflow deny list reaches a shell seat", func(s string) string {
+			s = strings.Replace(s, "base: dev", "base: dev\npermissions: { deny: [\"Bash(rm *)\"] }", 1)
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat, 1)
+		}, "seats.sh: the workflow's deny list can't be enforced on this seat (runtime shell)", ""},
+		{"workflow deny list, shell seat says none", func(s string) string {
+			s = strings.Replace(s, "base: dev", "base: dev\npermissions: { deny: [\"Bash(rm *)\"] }", 1)
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: none\n", 1)
+		}, "", "enforce"},
+		{"claude-code seat with none", func(s string) string {
+			return strings.Replace(s, "permissions: auto", "permissions: none", 1)
+		}, "permissions none is for a runtime that enforces no permissions", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -26,6 +26,10 @@ const (
 	End                = "end"    // route target that ends a branch
 )
 
+// PermissionsNone is the `permissions` of a seat whose runtime enforces none (#106): it says so
+// where a workflow's deny list would otherwise seem to cover the seat.
+const PermissionsNone = "none"
+
 // Step types.
 const (
 	TypeAgent = "agent"

@@ -411,9 +411,9 @@ func applyDefaults(w *Workflow) {
 		if s.Session == "" {
 			s.Session = "resume"
 		}
-		if s.Permissions.Mode == "" {
+		if s.Permissions.Mode == "" && s.Runtime == "claude-code" {
 			s.Permissions.Mode = "auto" // #74: nobody answers a prompt, so `manual` denies them all
-		}
+		} // another runtime enforces none (#106): no mode, unless the seat says `none`
 	}
 	for _, st := range w.Steps {
 		if st.Type == "" {

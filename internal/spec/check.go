@@ -104,8 +104,18 @@ func (c *checker) seats() {
 			}
 		}
 		c.deny([]string{"seats", name, "permissions", "deny"}, s.Permissions.Deny, c.exits(name))
-		if len(s.Permissions.Deny) > 0 && s.Runtime != "claude-code" {
-			c.add(Warning, at("permissions"), "a deny list only applies to claude-code seats; runtime %s ignores it", s.Runtime)
+		// #106: what a runtime can't enforce is rejected, never silently ignored. Relaxing this
+		// later is compatible; starting to enforce a list that used to be ignored isn't.
+		switch {
+		case s.Runtime == "claude-code" && s.Permissions.Mode == PermissionsNone:
+			c.add(Error, at("permissions"), "permissions none is for a runtime that enforces no permissions; a claude-code seat takes manual, auto or yolo")
+		case s.Runtime == "claude-code":
+		case len(s.Permissions.Deny) > 0:
+			c.add(Error, at("permissions"), "runtime %s can't enforce a deny list: only claude-code seats can; remove it", s.Runtime)
+		case s.Permissions.Mode != "" && s.Permissions.Mode != PermissionsNone:
+			c.add(Error, at("permissions"), "runtime %s can't enforce permissions %s: only claude-code seats have modes; remove it, or write `permissions: none`", s.Runtime, s.Permissions.Mode)
+		case len(c.w.Permissions.Deny) > 0 && s.Permissions.Mode != PermissionsNone:
+			c.add(Error, []string{"seats", name}, "the workflow's deny list can't be enforced on this seat (runtime %s): `permissions: none` on it says that nothing limits what it runs", s.Runtime)
 		}
 		if s.Permissions.Mode == "manual" && s.Runtime == "claude-code" {
 			c.add(Warning, at("permissions"), "permissions manual: every call not allowed in advance would ask, and is denied; auto, the default, judges them")

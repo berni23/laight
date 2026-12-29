@@ -30,7 +30,8 @@ meaning and its default. That includes:
 - the names: `seats`, `steps`, `objective`, `allowed_exits`, `next_hop.on`, `needs`, `matrix`,
   `loop_guards.max_hops`, `timeouts.step`, `on_finish`, `permissions`, `credentials`, and the
   rest of the schema;
-- the values: runtimes `claude-code` and `shell`; permission modes `manual`, `auto` and `yolo`;
+- the values: runtimes `claude-code` and `shell`; permission modes `manual`, `auto` and `yolo` (claude-code seats), and `none` for a seat
+  whose runtime enforces no permissions;
   `session: resume | fresh`; `cwd: worktree | repo | <path>`; step types `agent`, `shell` and
   `gate`;
 - the defaults: `base: main`, `runtime: claude-code`, `cwd: worktree`, `session: resume`,
@@ -83,8 +84,10 @@ in upper case, `-` and `.` as `_`), then the OS keychain, service `laight`.
 ## Outside the contract
 
 laight drives other programs, and their behaviour is theirs. A workflow's deny rules are Claude
-Code permission rules, and a seat's `model` is passed on as written: what they match or accept
-follows the Claude Code you have installed. laight states the oldest Claude Code it supports
+Code permission rules, enforced on claude-code seats only (`validate` rejects a list that
+would reach a seat of another runtime, unless that seat says `permissions: none`), and a
+seat's `model` is passed on as written: what they match or accept follows the Claude Code you
+have installed. laight states the oldest Claude Code it supports
 and refuses to start a run on an older one; that minimum can go up in any release.
 
 ## Changing the contract

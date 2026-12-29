@@ -11,22 +11,25 @@ that.
 
 ---
 
-## Last session — 2026-12-29 (7)
+## Last session — 2026-12-29 (8)
 
-- **#105 drafted**: `STABILITY.md` (the promise, what is stable, what is experimental),
-  linked from the README and CONTRIBUTING, whose release note no longer says minor versions
-  may break specs. Its branch is stacked on #110's (PR #137). It describes the binary as it
-  is, so two parts follow the open calls: no `human:` yet (#64), and deny rules as Claude
-  Code's own (#106).
-- **#110 done** (same day): `manual` mode, `timeouts.step` 90m by default, no `codex` yet.
+- **#106 done** (decided the same day, on the issue): deny rules stay Claude Code's syntax;
+  `validate` rejects a mode or a deny list on a non-claude seat, and a workflow deny list that
+  reaches one unless it says `permissions: none` (a new mode value, the opt-out's spelling is
+  this session's). Spec §6.1, STABILITY.md. Unit tests only.
+- **#105 drafted**: `STABILITY.md`, linked from the README and CONTRIBUTING.
+- **#110 done**: `manual` mode, `timeouts.step` 90m by default, no `codex` yet.
+- The three branches are **stacked**: #137 (#110) ← #139 (#105) ← #106's PR. Merge in order.
 
 ---
 
 ## Do this next
 
-Work #115 top to bottom. §1 now waits only on the maintainer: **#64** (`human.mode`'s default)
-then its build, and **#106**; each amends `STABILITY.md` when it lands. Then §4 (ship): #112.
-A `contract` change says in its PR how v1 files stay compatible.
+Every #115 §1 call is made (each on its issue). In order: **build #64** (`human:` with
+`assume`, the default, and `fail`; gate `default:`; `assumptions` in `laight done` and the
+report; no `wait`/`supervisor` in the enum; read both comments on #64 first, and amend
+STABILITY.md), then **#138** (`laight run` without a terminal waits and exits red;
+`--detach`), then §4 (ship): #112.
 
 ---
 
@@ -34,9 +37,6 @@ A `contract` change says in its PR how v1 files stay compatible.
 
 - #111 picked 2.1.319 as the minimum Claude Code (the newest version a behaviour was checked
   on). Say so if you'd rather a lower floor: nothing older was ever tested.
-- **v0.1 design calls** (#115 §1), the critical path to the tag: `human.mode`'s default or a
-  required `human:` (#64); deny-rule syntax vs non-Claude runtimes (#106; #110 settled its
-  mode-name half: `manual | auto | yolo` are laight's names).
 - #48 tightened the contract (a computed `secret` name no longer validates): say so if you
   want per-matrix secret names back; adding them later is additive.
 - Triage #120 (the engine window prints a gate's `ask` unscrubbed) and #119: neither has a

@@ -37,6 +37,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **Permissions a runtime can't enforce are rejected** (#106), where `validate` only warned
+  and the run ignored them. A seat that isn't claude-code (`runtime: shell`) can't have a
+  permission mode or a deny list; and when the workflow has a `permissions.deny` list, such a
+  seat must say `permissions: none`, so the file never reads as if the list limited it. Deny
+  rules stay Claude Code's own rule syntax.
 - **The v1 vocabulary pass** (#110), before `version: 1` is frozen:
   - The permission mode `default` is now **`manual`** (`permissions: manual`): it was never
     the default, `auto` is. `permissions: default` no longer validates.

@@ -95,8 +95,8 @@
       "description": "A Go duration such as 90m, 1h30m or 45s."
     },
     "permission_mode": {
-      "enum": ["manual", "auto", "yolo"],
-      "description": "manual: every call not allowed in advance would ask a human, so is denied. auto: Claude's auto mode judges each call. yolo: every call runs unasked (Claude's bypassPermissions)."
+      "enum": ["manual", "auto", "yolo", "none"],
+      "description": "claude-code seats: manual, auto or yolo. none: only for a seat whose runtime enforces no permissions (shell), to say that the workflow's deny list doesn't limit it. manual: every call not allowed in advance would ask a human, so is denied. auto: Claude's auto mode judges each call. yolo: every call runs unasked (Claude's bypassPermissions)."
     },
     "deny": {
       "type": "array",
@@ -121,7 +121,7 @@
         "cwd": { "type": "string", "minLength": 1, "description": "worktree (own per run, default) | repo (the main checkout) | a path." },
         "session": { "enum": ["resume", "fresh"], "description": "fresh restarts the CLI before each step. Default resume." },
         "permissions": {
-          "description": "manual | auto | yolo, or { mode, deny }: a deny list added to the workflow's. Default: auto (also when a map leaves the mode out). A request that would ask a human is denied at once: nobody watches a run. A seat's `permissions` replaces a shared seat's whole.",
+          "description": "claude-code seats: manual | auto | yolo, or { mode, deny }: a deny list added to the workflow's. Default: auto (also when a map leaves the mode out). A seat on another runtime can't enforce a mode or a deny list, and validate rejects them there; when the workflow has a deny list, such a seat must say `permissions: none`. A request that would ask a human is denied at once: nobody watches a run. A seat's `permissions` replaces a shared seat's whole.",
           "oneOf": [
             { "$ref": "#/$defs/permission_mode" },
             {

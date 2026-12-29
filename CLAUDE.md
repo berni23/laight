@@ -130,7 +130,7 @@ seats:                            # the rig: exactly these agents are started fo
     cwd: worktree                 # worktree (own per run, default) | repo (the main checkout) | <path>
     session: resume               # resume | fresh
     permissions: auto             # auto (default) | manual | yolo   (yolo prints a warning at `run`;
-                                  # claude-code seats only: other runtimes ignore permissions);
+                                  # claude-code seats only: `validate` rejects them elsewhere);
                                   # or { mode: auto, deny: [...] }, added to the workflow's list
     guidance: guidance/implementer.md
     model: opus                   # optional, passed to the runtime
@@ -399,7 +399,14 @@ an entry point (issue, ticket, prompt) into a brief, deny lists and credentials 
   rule written for `laight done` with any exit the seat's agent steps take, `failed` included
   (deny beats laight's allow: no step could finish with it), and warns about a claude-code seat in
   `manual` mode, where every call not allowed in advance is denied. A seat with no mode, or a
-  `permissions` map without one, runs in `auto` (#74). A deny list is a backstop,
+  `permissions` map without one, runs in `auto` (#74). **Rules are Claude Code's own syntax,
+  and only a claude-code seat enforces them** (#106, decided 2026-12-29): laight has no rule
+  language of its own to translate. What a runtime can't enforce is rejected, never ignored:
+  `validate` refuses a mode or a deny list on a seat of another runtime, and, when the
+  workflow has a deny list, such a seat must say `permissions: none` (nothing limits what it
+  runs), so the YAML never reads as if the list covered it. Starting strict is the compatible
+  order: relaxing later breaks nobody, enforcing a list that used to be ignored would. A
+  runtime that learns to enforce rules (Codex, M6) then takes them. A deny list is a backstop,
   not a fence: a command has many spellings (#76), so the forge protects the base branch too.
 - **Claude Code has a minimum version** (#111): 2.1.319, the newest version a behaviour laight
   relies on was checked on (§12.2). When the workflow has a claude-code seat, `laight run`
