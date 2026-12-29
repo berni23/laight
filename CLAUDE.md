@@ -362,6 +362,9 @@ pasted into a pane, and panes are logged.
   `laight`; 10 s to answer, and one that doesn't says so, not "not found": a locked keychain may
   be waiting on a prompt). The preflight reads each one in the user's terminal, where that
   prompt is seen, and hands it to the engine as `LAIGHT_SECRET_X` (§6.1, #94).
+  The name is a literal: `validate` rejects one that is computed or piped in
+  (`secret (print …)`, `"x" | secret`), which the preflight couldn't read, so the engine would
+  ask the keychain mid-run, each time it redacts (#48).
 - Every runtime is an adapter: `launch`, `ready`, `deliver`, `hooks`, and `detectBlocked(screen)`
   for runtimes without hooks.
 

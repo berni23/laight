@@ -227,6 +227,22 @@ func TestLoadProblems(t *testing.T) {
 		{"secret in shell env", func(s string) string {
 			return strings.Replace(s, `env: { PR: "{{ .steps.implement.out.pr }}" }`, `env: { PR: "{{ .steps.implement.out.pr }}", GH_TOKEN: '{{ secret "gh" }}' }`, 1)
 		}, "", 0, false},
+		// A secret's name is a literal, so the preflight can read it before the rig starts (#48).
+		{"secret named by an expression", func(s string) string {
+			return strings.Replace(s, `{{ secret \"gh\" }}`, `{{ secret (print \"g\" \"h\") }}`, 1)
+		}, "`secret` takes its name as a literal", 0, false},
+		{"secret named by an input", func(s string) string {
+			return strings.Replace(s, `{{ secret \"gh\" }}`, `{{ secret .inputs.issue }}`, 1)
+		}, "`secret` takes its name as a literal", 0, false},
+		{"secret name piped in", func(s string) string {
+			return strings.Replace(s, `{{ secret \"gh\" }}`, `{{ \"gh\" | secret }}`, 1)
+		}, "`secret` takes its name as a literal", 0, false},
+		{"secret in a branch", func(s string) string {
+			return strings.Replace(s, `{{ secret \"gh\" }}`, `{{ if .inputs.issue }}{{ secret (print \"gh\") }}{{ end }}`, 1)
+		}, "`secret` takes its name as a literal", 0, false},
+		{"literal secret, piped on", func(s string) string {
+			return strings.Replace(s, `{{ secret \"gh\" }}`, "{{ if .inputs.issue }}{{ secret `gh` | printf \\\"%s\\\" }}{{ end }}", 1)
+		}, "", 0, false},
 		// An agent's output runs as code in sh -c: it goes through env (#41).
 		{"agent output in run", func(s string) string {
 			return strings.Replace(s, `gh pr merge "$PR"`, "gh pr merge {{ .steps.implement.out.pr }}", 1)

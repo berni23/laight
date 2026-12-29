@@ -392,7 +392,62 @@ func (c *checker) template(path []string, text string, step *Step, secrets bool)
 			return
 		}
 	}
+	if secrets && !literalSecrets(t.Root) {
+		c.add(Error, path, "`secret` takes its name as a literal (`secret \"x\"`): laight reads every secret before the rig starts, so a name can't be computed or piped in")
+	}
 	walkTemplate(t.Root, func(f []string) { c.field(path, f, step) }, true)
+}
+
+// literalSecrets reports whether every `secret` in the template is called as `secret "name"`:
+// the form SecretNames finds, so the preflight reads it in the user's terminal and the engine
+// never asks the keychain for it mid-run, with nobody to see its prompt (#48, #94).
+func literalSecrets(n parse.Node) bool {
+	ok := true
+	var walk func(parse.Node)
+	walk = func(n parse.Node) {
+		switch n := n.(type) {
+		case *parse.ListNode:
+			if n != nil {
+				for _, c := range n.Nodes {
+					walk(c)
+				}
+			}
+		case *parse.ActionNode:
+			walk(n.Pipe)
+		case *parse.PipeNode:
+			if n == nil {
+				return
+			}
+			for _, cmd := range n.Cmds {
+				for i, a := range cmd.Args {
+					id, isID := a.(*parse.IdentifierNode)
+					if !isID || id.Ident != "secret" {
+						walk(a)
+						continue
+					}
+					if _, lit := cmd.Args[len(cmd.Args)-1].(*parse.StringNode); i != 0 || len(cmd.Args) != 2 || !lit {
+						ok = false
+					}
+				}
+			}
+		case *parse.IfNode:
+			walk(n.Pipe)
+			walk(n.List)
+			walk(n.ElseList)
+		case *parse.RangeNode:
+			walk(n.Pipe)
+			walk(n.List)
+			walk(n.ElseList)
+		case *parse.WithNode:
+			walk(n.Pipe)
+			walk(n.List)
+			walk(n.ElseList)
+		case *parse.TemplateNode:
+			walk(n.Pipe)
+		}
+	}
+	walk(n)
+	return ok
 }
 
 func (c *checker) field(path []string, f []string, step *Step) {
