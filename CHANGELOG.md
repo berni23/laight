@@ -8,6 +8,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Added
 
+- **A minimum Claude Code version, checked before the rig starts** (#111): 2.1.319. A run with
+  a claude-code seat runs `claude --version` in its preflight and doesn't start on an older
+  Claude Code, or when there is no `claude` on `PATH`, saying which version it found and to
+  update it; before, that showed up mid-run as a hook that never fired or a seat that never
+  read as ready. A version laight can't read is reported and the run goes on.
 - **Versioned run format** (#109): `run.json` and the `run.started` event carry the run format
   (`format: 1`). A laight that meets a run in a format it doesn't read (one a newer laight
   wrote) refuses it with a message naming both, instead of misreading it or rewriting it: `laight

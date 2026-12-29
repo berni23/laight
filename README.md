@@ -92,6 +92,8 @@ brew install berni23/tap/laight     # also installs tmux
 # or: go install github.com/berni23/laight/cmd/laight@latest
 ```
 
+Claude Code seats need Claude Code 2.1.319 or newer: `laight run` checks before it starts.
+
 ## Use
 
 ```bash

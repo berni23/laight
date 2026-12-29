@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/berni23/laight/internal/engine"
+	"github.com/berni23/laight/internal/runtime"
 	"github.com/berni23/laight/internal/spec"
 )
 
@@ -21,8 +22,22 @@ var loginCmd = func(dir, command string) error {
 	return cmd.Run()
 }
 
-// preflight checks what a run needs access to before its rig starts (CLAUDE.md §6.1): every
-// secret its env names, then every credential's check. A check that fails runs its login, when
+// claudeVersion checks the Claude Code a run's seats will start. A variable, so tests can stand in.
+var claudeVersion = runtime.CheckClaude
+
+// needsClaude reports whether the preflight can check a seat's Claude Code: a claude-code seat
+// that runs the `claude` on the run's PATH. One with a PATH of its own may find another.
+func needsClaude(w *spec.Workflow) bool {
+	for _, s := range w.Seats {
+		if _, own := s.Env["PATH"]; s.Runtime == "claude-code" && !own {
+			return true
+		}
+	}
+	return false
+}
+
+// preflight checks what a run needs before its rig starts (CLAUDE.md §6.1): a Claude Code its
+// claude-code seats can run on (#111), every secret its env names, then every credential's check. A check that fails runs its login, when
 // it has one and there is a terminal to log in from (the one human moment, at the start), and is
 // checked again. Any that still fails keeps the run from starting. When ctx ends (Ctrl-C), the
 // check under way is stopped and so is the preflight.
@@ -32,11 +47,26 @@ var loginCmd = func(dir, command string) error {
 func preflight(ctx context.Context, w *spec.Workflow, repo string, canLogin bool, stdout io.Writer) (map[string]string, error) {
 	names := slices.Sorted(maps.Keys(w.Credentials))
 	secrets := w.SecretNames()
-	if len(names) == 0 && len(secrets) == 0 {
+	claude := needsClaude(w)
+	if len(names) == 0 && len(secrets) == 0 && !claude {
 		return nil, nil
 	}
 	fmt.Fprintln(stdout, "preflight:")
 	var errs []error
+	if claude {
+		v, err := claudeVersion(ctx)
+		switch {
+		case ctx.Err() != nil:
+			return nil, fmt.Errorf("preflight interrupted at Claude Code's version")
+		case errors.Is(err, runtime.ErrNoVersion):
+			fmt.Fprintf(stdout, "  ? claude-code: %v; laight supports %s and newer\n", err, runtime.MinClaude)
+		case err != nil:
+			fmt.Fprintf(stdout, "  ✕ claude-code: %v\n", err)
+			errs = append(errs, fmt.Errorf("claude-code: %v", err))
+		default:
+			fmt.Fprintf(stdout, "  ✓ claude-code %s\n", v)
+		}
+	}
 	read := map[string]string{}
 	for _, s := range secrets {
 		v, err := spec.Secret(s)
