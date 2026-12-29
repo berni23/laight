@@ -107,8 +107,8 @@ func (c *checker) seats() {
 		if len(s.Permissions.Deny) > 0 && s.Runtime != "claude-code" {
 			c.add(Warning, at("permissions"), "a deny list only applies to claude-code seats; runtime %s ignores it", s.Runtime)
 		}
-		if s.Permissions.Mode == "default" && s.Runtime == "claude-code" {
-			c.add(Warning, at("permissions"), "permissions default: every call not allowed in advance would ask, and is denied; auto, the default, judges them")
+		if s.Permissions.Mode == "manual" && s.Runtime == "claude-code" {
+			c.add(Warning, at("permissions"), "permissions manual: every call not allowed in advance would ask, and is denied; auto, the default, judges them")
 		}
 		if s.Permissions.Mode == "yolo" && s.Runtime == "claude-code" {
 			c.add(Warning, at("permissions"), "yolo: this agent runs every command unasked, with your credentials")

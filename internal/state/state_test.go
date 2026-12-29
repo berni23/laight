@@ -37,9 +37,10 @@ func TestShortOfShortID(t *testing.T) {
 }
 
 func TestCreateUpdateFind(t *testing.T) {
+	ninety := spec.Duration(90 * time.Minute)
 	home := t.TempDir()
 	mk := func(id, repo, status string) {
-		w := &spec.Workflow{ID: "wf", Timeouts: spec.Timeouts{Step: spec.Duration(90 * time.Minute)}}
+		w := &spec.Workflow{ID: "wf", Timeouts: spec.Timeouts{Step: &ninety}}
 		if err := Create(home, &Run{ID: id, Workflow: "wf", Repo: repo, Status: status, Spec: w}); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +54,7 @@ func TestCreateUpdateFind(t *testing.T) {
 		t.Fatalf("Update = %v, %v", r, err)
 	}
 	r, err = Load(home, "01M50RN02M7ZEN7P5Z5R18H4Z7")
-	if err != nil || r.Status != Failed || r.Spec.Timeouts.Step != spec.Duration(90*time.Minute) {
+	if err != nil || r.Status != Failed || r.Spec.Timeouts.Step == nil || *r.Spec.Timeouts.Step != ninety {
 		t.Fatalf("Load after Update = %+v, %v", r, err)
 	}
 
