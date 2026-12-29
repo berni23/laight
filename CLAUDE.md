@@ -126,11 +126,11 @@ credentials:                      # checked (and logged into) before the rig sta
 seats:                            # the rig: exactly these agents are started for a run
   impl:
     label: Implementer
-    runtime: claude-code          # claude-code | codex | shell (any command)
+    runtime: claude-code          # claude-code | shell (any command); codex comes with M6
     cwd: worktree                 # worktree (own per run, default) | repo (the main checkout) | <path>
     session: resume               # resume | fresh
-    permissions: auto             # auto (default) | default | yolo   (yolo prints a warning at `run`;
-                                  # claude-code seats only: other runtimes ignore permissions);
+    permissions: auto             # auto (default) | manual | yolo   (yolo prints a warning at `run`;
+                                  # claude-code seats only: `validate` rejects them elsewhere);
                                   # or { mode: auto, deny: [...] }, added to the workflow's list
     guidance: guidance/implementer.md
     model: opus                   # optional, passed to the runtime
@@ -177,7 +177,7 @@ steps:
     run: gh pr merge "$PR" --squash && gh issue close "$ISSUE"
 
 loop_guards: { max_hops: 11 }     # exceeding it fails the run (rule 4)
-timeouts: { step: 90m }           # a step quiet this long is stuck: it fails (§12.2)
+timeouts: { step: 90m }           # quiet this long, a step fails (§12.2); 90m is the default, 0s never
 on_finish: { success: destroy, failure: keep }   # worktrees; the tmux session always stops
 ```
 
@@ -343,7 +343,7 @@ pasted into a pane, and panes are logged.
 - **Guidance and settings** are passed at launch (`--append-system-prompt-file`, `--settings`),
   never written into tracked files, `CLAUDE.md` or `~/.claude/settings.json`. The settings allow
   `Bash(<abs path to laight> done:*)` and `Bash(laight done:*)` (what agents type). Permission
-  modes map to `--permission-mode`: `default` → `manual`, `auto` → `auto`, `yolo` →
+  modes map to `--permission-mode`: `manual` → `manual`, `auto` → `auto`, `yolo` →
   `bypassPermissions`. The workflow's and the seat's `permissions.deny` go into the same settings
   file's `permissions.deny` (#61), with hooks for `PermissionRequest` (deny, §6.1) and
   `PermissionDenied` (record auto mode's own refusals).
@@ -383,13 +383,13 @@ an entry point (issue, ticket, prompt) into a brief, deny lists and credentials 
   seat may do can't be written in advance, so the workflow says what agents must never do
   (`permissions.deny`, workflow-wide plus per seat), Claude blocks a matching call itself, and
   auto mode judges the rest. A request that would still ask a human (auto mode escalating, a seat
-  in `default` mode) is **denied at once** by the `PermissionRequest` hook, which tells the agent
+  in `manual` mode) is **denied at once** by the `PermissionRequest` hook, which tells the agent
   no human is available and records the denial (tool and input, redacted) on the step. The step
   doesn't fail on its own; the agent decides. Every denial is in the run report, green runs too.
   Checked on Claude Code 2.1.316 (#61): deny rules hold in every mode, `bypassPermissions`
   included, so a deny list is never ignored; a call a deny rule blocks reaches no hook after
   `PreToolUse` (not `PermissionRequest`, not `PermissionDenied`), so it is the agent's to see and
-  only the transcript records it; in `default` mode an unmatched call reaches `PermissionRequest`.
+  only the transcript records it; in `manual` mode an unmatched call reaches `PermissionRequest`.
   From the docs, not yet seen on a run: auto mode prompts again after 3 refusals in a row or 20 in
   all (that prompt is a `PermissionRequest`, so it is denied too), and each refusal of its own
   fires `PermissionDenied` (tool, input, reason), recorded as `by: auto mode`. `validate` checks
@@ -398,8 +398,15 @@ an entry point (issue, ticket, prompt) into a brief, deny lists and credentials 
   silently skipped. It also rejects a template in a rule (rules reach Claude as written) and a
   rule written for `laight done` with any exit the seat's agent steps take, `failed` included
   (deny beats laight's allow: no step could finish with it), and warns about a claude-code seat in
-  `default` mode, where every call not allowed in advance is denied. A seat with no mode, or a
-  `permissions` map without one, runs in `auto` (#74). A deny list is a backstop,
+  `manual` mode, where every call not allowed in advance is denied. A seat with no mode, or a
+  `permissions` map without one, runs in `auto` (#74). **Rules are Claude Code's own syntax,
+  and only a claude-code seat enforces them** (#106, decided 2026-12-29): laight has no rule
+  language of its own to translate. What a runtime can't enforce is rejected, never ignored:
+  `validate` refuses a mode or a deny list on a seat of another runtime, and, when the
+  workflow has a deny list, such a seat must say `permissions: none` (nothing limits what it
+  runs), so the YAML never reads as if the list covered it. Starting strict is the compatible
+  order: relaxing later breaks nobody, enforcing a list that used to be ignored would. A
+  runtime that learns to enforce rules (Codex, M6) then takes them. A deny list is a backstop,
   not a fence: a command has many spellings (#76), so the forge protects the base branch too.
 - **Claude Code has a minimum version** (#111): 2.1.319, the newest version a behaviour laight
   relies on was checked on (§12.2). When the workflow has a claude-code seat, `laight run`
@@ -728,7 +735,7 @@ a `capture-pane` snippet check.
 Explicit `laight done` plus hooks are the proof. Screen or output silence only ever *adds*
 evidence; it never decides on its own. "Stuck" is computed at each tick from file timestamps
 (`out/`, `.ready`, `.idle`, `.stopped`, `.ack` once #8 writes it, the agent's transcripts,
-worktree writes outside `.git/`) against the step's `timeout` (default `timeouts.step`; none means never timed): a step is stuck
+worktree writes outside `.git/`) against the step's `timeout` (default `timeouts.step`, itself 90m by default, #110; `0s` means never timed): a step is stuck
 when none of them moved for that long, not when it has run that long. Nothing new is stored but
 the open item and when its clock last restarted, and nothing routes on it. An agent that stops
 without `laight done` gets one reminder (the Stop hook's), and a `stuck` item at once when it

@@ -24,7 +24,7 @@ seats:
   manual:
     label: Manual
     session: fresh
-    permissions: default            # every write prompts: the hook must deny it, not wait
+    permissions: manual             # every write prompts: the hook must deny it, not wait
     model: haiku
 
 steps:

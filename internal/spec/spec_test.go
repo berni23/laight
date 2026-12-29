@@ -138,6 +138,9 @@ func TestLoadProblems(t *testing.T) {
 		{"bad yaml", func(s string) string { return s + "\n  - : :\n\t" }, "not valid YAML", 0, false},
 		{"schema: unknown field", func(s string) string { return strings.Replace(s, "base: dev", "base: dev\nrig: gorg", 1) }, "rig", 5, false},
 		{"schema: bad permissions", func(s string) string { return strings.Replace(s, "permissions: auto", "permissions: maybe", 1) }, "permissions", 13, false},
+		// #110: `default` was renamed manual, and codex isn't built yet (#107).
+		{"schema: the old default mode", func(s string) string { return strings.Replace(s, "permissions: auto", "permissions: default", 1) }, "permissions", 13, false},
+		{"schema: codex runtime", func(s string) string { return strings.Replace(s, "runtime: claude-code", "runtime: codex", 1) }, "runtime", 0, false},
 		{"schema: bad duration", func(s string) string { return strings.Replace(s, "step: 90m", "step: soon", 1) }, "timeouts", 0, false},
 		{"unknown seat", func(s string) string {
 			return strings.Replace(s, "seat: impl\n    objective: |", "seat: imp\n    objective: |", 1)
@@ -191,9 +194,9 @@ func TestLoadProblems(t *testing.T) {
 		{"deny laight done by prefix", func(s string) string {
 			return strings.Replace(s, "base: dev", "base: dev\npermissions: { deny: [\"Bash(laight done:*)\"] }", 1)
 		}, `"Bash(laight done:*)" forbids`, 0, false},
-		{"default mode warns", func(s string) string {
-			return strings.Replace(s, "    uses: seats/reviewer.yaml\n", "    uses: seats/reviewer.yaml\n    permissions: { mode: default, deny: [\"Bash(rm *)\"] }\n", 1)
-		}, "permissions default", 0, true},
+		{"manual mode warns", func(s string) string {
+			return strings.Replace(s, "    uses: seats/reviewer.yaml\n", "    uses: seats/reviewer.yaml\n    permissions: { mode: manual, deny: [\"Bash(rm *)\"] }\n", 1)
+		}, "permissions manual", 0, true},
 		{"bash :* in the middle", func(s string) string {
 			return strings.Replace(s, "base: dev", "base: dev\npermissions: { deny: [\"Bash(git:* push)\"] }", 1)
 		}, ":* only works at the end", 0, false},
@@ -368,27 +371,45 @@ func TestPermissionChecks(t *testing.T) {
 		// #79 review 2: a seat that runs no claude-code agent step has no exit to guard.
 		{"shell seat denying failed", func(s string) string {
 			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: { mode: auto, deny: [\"Bash(laight done failed)\"] }\n", 1)
-		}, "only applies to claude-code", "forbids"},
+		}, "can't enforce a deny list", "forbids"},
 		// #74: a map without a mode, or no permissions at all, is auto mode: nothing to warn about.
 		{"empty permissions map stays quiet", func(s string) string {
 			return strings.Replace(s, "permissions: auto", "permissions: {}", 1)
-		}, "", "permissions default"},
+		}, "", "permissions manual"},
 		{"empty deny list without a mode stays quiet", func(s string) string {
 			return strings.Replace(s, "permissions: auto", "permissions: { deny: [] }", 1)
-		}, "", "permissions default"},
+		}, "", "permissions manual"},
 		{"omitted permissions stay quiet", func(s string) string {
 			return strings.Replace(s, "    permissions: auto\n", "", 1)
-		}, "", "permissions default"},
-		{"plain default warns", func(s string) string {
-			return strings.Replace(s, "permissions: auto", "permissions: default", 1)
-		}, "permissions default", ""},
+		}, "", "permissions manual"},
+		{"plain manual warns", func(s string) string {
+			return strings.Replace(s, "permissions: auto", "permissions: manual", 1)
+		}, "permissions manual", ""},
 		// #78 review 3: claude-code advice stays off other runtimes.
-		{"shell seat in default mode", func(s string) string {
-			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: { mode: default, deny: [\"Bash(rm *)\"] }\n", 1)
-		}, "only applies to claude-code", "permissions default"},
+		{"shell seat in manual mode", func(s string) string {
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: { mode: manual, deny: [\"Bash(rm *)\"] }\n", 1)
+		}, "can't enforce a deny list", "permissions manual"},
 		{"shell seat with yolo", func(s string) string {
 			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: yolo\n", 1)
-		}, "", "runs every command unasked"},
+		}, "can't enforce permissions yolo", "runs every command unasked"},
+		// #106: what a runtime can't enforce is rejected, not ignored; `none` says so.
+		{"shell seat alone", func(s string) string {
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat, 1)
+		}, "", "enforce"},
+		{"shell seat with none", func(s string) string {
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: none\n", 1)
+		}, "", "enforce"},
+		{"workflow deny list reaches a shell seat", func(s string) string {
+			s = strings.Replace(s, "base: dev", "base: dev\npermissions: { deny: [\"Bash(rm *)\"] }", 1)
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat, 1)
+		}, "seats.sh: the workflow's deny list can't be enforced on this seat (runtime shell)", ""},
+		{"workflow deny list, shell seat says none", func(s string) string {
+			s = strings.Replace(s, "base: dev", "base: dev\npermissions: { deny: [\"Bash(rm *)\"] }", 1)
+			return strings.Replace(s, "seats:\n", "seats:\n"+shellSeat+"    permissions: none\n", 1)
+		}, "", "enforce"},
+		{"claude-code seat with none", func(s string) string {
+			return strings.Replace(s, "permissions: auto", "permissions: none", 1)
+		}, "permissions none is for a runtime that enforces no permissions", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -771,6 +792,53 @@ func TestSharedSeatProblemsOnce(t *testing.T) {
 	}
 }
 
+// With no timeout anywhere a step gets the default, so a hung step ends the run (#110);
+// `timeouts.step: 0s` means never timed, a step's own timeout still wins, a gate is never timed.
+func TestStepTimeoutDefault(t *testing.T) {
+	load := func(timeouts string) *Workflow {
+		t.Helper()
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "workflows"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(dir, "workflows", "t.yaml")
+		body := "version: 1\nid: t\n" + timeouts + `steps:
+  - id: a
+    run: "true"
+    next_hop: { on: { ok: b } }
+  - id: b
+    run: "true"
+    timeout: 2m
+    next_hop: { on: { ok: g } }
+  - id: g
+    type: gate
+    ask: Go on?
+`
+		if err := os.WriteFile(file, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		w, probs := Load(dir, file)
+		if len(probs) > 0 {
+			t.Fatalf("problems: %v", probs)
+		}
+		return w
+	}
+	for _, tt := range []struct {
+		timeouts string
+		a        time.Duration
+	}{
+		{"", 90 * time.Minute},
+		{"timeouts: {}\n", 90 * time.Minute},
+		{"timeouts: { step: 0s }\n", 0},
+		{"timeouts: { step: 5m }\n", 5 * time.Minute},
+	} {
+		w := load(tt.timeouts)
+		if a, b, g := w.Step("a").Quiet(), w.Step("b").Quiet(), w.Step("g").Quiet(); a != tt.a || b != 2*time.Minute || g != 0 {
+			t.Errorf("%q: a %v (want %v), b %v, gate %v", tt.timeouts, a, tt.a, b, g)
+		}
+	}
+}
+
 // An explicit `timeout: 0s` opts a step out of timeouts.step; leaving it out inherits it, and
 // the snapshot in run.json reads back the same.
 func TestStepTimeoutOptOut(t *testing.T) {
@@ -911,7 +979,7 @@ permissions: { deny: ["Bash(git push --force:*)", "mcp__github"] }`, 1)
 }
 
 // A claude-code seat that leaves its mode out runs in auto mode (#74): a request that would ask a
-// human is denied at once (#61), so `default` would refuse every call auto mode would allow.
+// human is denied at once (#61), so `manual` would refuse every call auto mode would allow.
 func TestPermissionsDefaultAuto(t *testing.T) {
 	src := strings.Replace(issueCycle, "    permissions: auto\n", "", 1)
 	src = strings.Replace(src, "    uses: seats/reviewer.yaml\n", "    uses: seats/reviewer.yaml\n    permissions: { deny: [\"Bash(rm *)\"] }\n", 1)

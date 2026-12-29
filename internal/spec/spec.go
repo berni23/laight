@@ -19,11 +19,16 @@ const (
 	DefaultBase        = "main"
 	DefaultMaxHops     = 50
 	DefaultMaxParallel = 4
+	DefaultStepTimeout = Duration(90 * time.Minute) // timeouts.step; 0s there means never timed
 	DefaultAgentExit   = "handoff"
 	ExitFailed         = "failed" // implicit on every step
 	ExitOK             = "ok"     // shell steps that exit 0
 	End                = "end"    // route target that ends a branch
 )
+
+// PermissionsNone is the `permissions` of a seat whose runtime enforces none (#106): it says so
+// where a workflow's deny list would otherwise seem to cover the seat.
+const PermissionsNone = "none"
 
 // Step types.
 const (
@@ -137,7 +142,7 @@ type Step struct {
 	Needs        []string          `json:"needs"`
 	Matrix       map[string]any    `json:"matrix"` // a list, or a template rendering a JSON list
 	MaxParallel  int               `json:"max_parallel"`
-	Timeout      *Duration         `json:"timeout,omitempty"` // nil: timeouts.step; 0: never timed
+	Timeout      *Duration         `json:"timeout,omitempty"` // nil: timeouts.step (gates: never); 0: never timed
 	Env          StringMap         `json:"env"`
 }
 
@@ -160,9 +165,10 @@ type LoopGuards struct {
 	MaxHops int `json:"max_hops"`
 }
 
-// Timeouts apply to every step but gates, unless the step sets its own.
+// Timeouts apply to every step but gates, unless the step sets its own. Step is nil when the
+// workflow doesn't say (DefaultStepTimeout once defaults are applied) and 0 for never timed.
 type Timeouts struct {
-	Step Duration `json:"step"`
+	Step *Duration `json:"step,omitempty"`
 }
 
 // OnFinish says what happens to worktrees when the run ends: "destroy" or "keep".

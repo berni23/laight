@@ -11,22 +11,25 @@ that.
 
 ---
 
-## Last session — 2026-12-29 (5)
+## Last session — 2026-12-29 (8)
 
-- **#81 done**: the review prompts (`.claude/agents/code-reviewer.md`, `/check-cr`) judge a
-  change against the unattended rule (nobody blocked on a human who wasn't asked; a run ends
-  green or red and a red one says why; no secret in a failure report), not the inbox rule.
-  `/pickup` and CONTRIBUTING.md name requirement 4 as it is now. Prompts only: no code.
-- **#76 done** (session before): the README says a deny list is a backstop and to protect the
-  base branch. Dependabot's `x/sys` 0.51.0 and `x/term` 0.49.0 are on `main` (#128).
+- **#106 done** (decided the same day, on the issue): deny rules stay Claude Code's syntax;
+  `validate` rejects a mode or a deny list on a non-claude seat, and a workflow deny list that
+  reaches one unless it says `permissions: none` (a new mode value, the opt-out's spelling is
+  this session's). Spec §6.1, STABILITY.md. Unit tests only.
+- **#105 drafted**: `STABILITY.md`, linked from the README and CONTRIBUTING.
+- **#110 done**: `manual` mode, `timeouts.step` 90m by default, no `codex` yet.
+- The three branches are **stacked**: #137 (#110) ← #139 (#105) ← #106's PR. Merge in order.
 
 ---
 
 ## Do this next
 
-#115 §3 is done: **nothing buildable is left until the maintainer decides §1** (below). With a
-decision in hand, work #115 top to bottom: #110, then #64's build, #106, #105, then §4 (ship).
-A `contract` change says in its PR how v1 files stay compatible.
+Every #115 §1 call is made (each on its issue). In order: **build #64** (`human:` with
+`assume`, the default, and `fail`; gate `default:`; `assumptions` in `laight done` and the
+report; no `wait`/`supervisor` in the enum; read both comments on #64 first, and amend
+STABILITY.md), then **#138** (`laight run` without a terminal waits and exits red;
+`--detach`), then §4 (ship): #112.
 
 ---
 
@@ -34,9 +37,6 @@ A `contract` change says in its PR how v1 files stay compatible.
 
 - #111 picked 2.1.319 as the minimum Claude Code (the newest version a behaviour was checked
   on). Say so if you'd rather a lower floor: nothing older was ever tested.
-- **v0.1 design calls** (#115 §1), the critical path to the tag: the v1 naming/defaults pass
-  (#110); `human.mode`'s default or a required `human:` (#64); deny-rule syntax vs non-Claude
-  runtimes (#106); then STABILITY.md (#105), written once #110 settles the vocabulary.
 - #48 tightened the contract (a computed `secret` name no longer validates): say so if you
   want per-matrix secret names back; adding them later is additive.
 - Triage #120 (the engine window prints a gate's `ask` unscrubbed) and #119: neither has a

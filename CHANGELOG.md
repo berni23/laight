@@ -8,6 +8,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Added
 
+- **[STABILITY.md](STABILITY.md)** (#105): what is stable (`version: 1` workflow files with
+  their fields, values and defaults, shared seat files, templates, `laight done`, the commands,
+  secret names) and what is experimental (the run folder, hidden commands, message wording),
+  and the promise: a file that validates under `version: 1` keeps validating and meaning the
+  same in every later 1.x release.
 - **A minimum Claude Code version, checked before the rig starts** (#111): 2.1.319. A run with
   a claude-code seat runs `claude --version` in its preflight and doesn't start on an older
   Claude Code, or when there is no `claude` on `PATH`, saying which version it found and to
@@ -32,6 +37,20 @@ All notable changes to laight are documented here. The format follows
 
 ### Changed
 
+- **Permissions a runtime can't enforce are rejected** (#106), where `validate` only warned
+  and the run ignored them. A seat that isn't claude-code (`runtime: shell`) can't have a
+  permission mode or a deny list; and when the workflow has a `permissions.deny` list, such a
+  seat must say `permissions: none`, so the file never reads as if the list limited it. Deny
+  rules stay Claude Code's own rule syntax.
+- **The v1 vocabulary pass** (#110), before `version: 1` is frozen:
+  - The permission mode `default` is now **`manual`** (`permissions: manual`): it was never
+    the default, `auto` is. `permissions: default` no longer validates.
+  - **`timeouts.step` defaults to `90m`**: a step with no timeout of its own that goes quiet
+    that long fails with kind `timeout`, so a hung step ends the run instead of holding it
+    for ever. `timeouts: { step: 0s }` (or a step's `timeout: 0s`) means never timed, as
+    having no timeout did before. Gates are still never timed.
+  - `runtime: codex` no longer validates: it passed `validate` and failed at `laight run`.
+    It comes back when the Codex runtime is built.
 - **A secret's name is a literal** (#48): `validate` rejects `secret` called with anything but
   a quoted name (`{{ secret (print "gh-" .matrix.repo) }}`, `{{ "x" | secret }}`). Such a
   secret was never read before the rig started, so a locked keychain's prompt waited where

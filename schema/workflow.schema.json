@@ -70,7 +70,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "step": { "$ref": "#/$defs/duration", "description": "A step quiet this long fails with kind timeout; nobody is asked. Quiet: an agent wrote nothing to its transcripts (a runtime without hooks: printed nothing) and, in a cwd: worktree seat, no file in its worktree; a shell step printed nothing. A step's own timeout wins. Gates are never timed." }
+        "step": { "$ref": "#/$defs/duration", "description": "A step quiet this long fails with kind timeout; nobody is asked. Default 90m; 0s: never timed. Quiet: an agent wrote nothing to its transcripts (a runtime without hooks: printed nothing) and, in a cwd: worktree seat, no file in its worktree; a shell step printed nothing. A step's own timeout wins. Gates are never timed." }
       }
     },
     "on_finish": {
@@ -95,8 +95,8 @@
       "description": "A Go duration such as 90m, 1h30m or 45s."
     },
     "permission_mode": {
-      "enum": ["default", "auto", "yolo"],
-      "description": "Claude's --permission-mode: default (manual), auto, or yolo (bypassPermissions)."
+      "enum": ["manual", "auto", "yolo", "none"],
+      "description": "claude-code seats: manual, auto or yolo. none: only for a seat whose runtime enforces no permissions (shell), to say that the workflow's deny list doesn't limit it. manual: every call not allowed in advance would ask a human, so is denied. auto: Claude's auto mode judges each call. yolo: every call runs unasked (Claude's bypassPermissions)."
     },
     "deny": {
       "type": "array",
@@ -116,12 +116,12 @@
       "properties": {
         "uses": { "type": "string", "description": "A shared seat file, relative to .laight/ (e.g. seats/reviewer.yaml). Fields here replace its fields; env is replaced whole, not merged." },
         "label": { "type": "string" },
-        "runtime": { "enum": ["claude-code", "codex", "shell"], "description": "Default claude-code." },
+        "runtime": { "enum": ["claude-code", "shell"], "description": "Default claude-code." },
         "command": { "type": "string", "description": "For runtime shell: the command to run in the pane." },
         "cwd": { "type": "string", "minLength": 1, "description": "worktree (own per run, default) | repo (the main checkout) | a path." },
         "session": { "enum": ["resume", "fresh"], "description": "fresh restarts the CLI before each step. Default resume." },
         "permissions": {
-          "description": "default | auto | yolo, or { mode, deny }: a deny list added to the workflow's. Default: auto (also when a map leaves the mode out). A request that would ask a human is denied at once: nobody watches a run. A seat's `permissions` replaces a shared seat's whole.",
+          "description": "claude-code seats: manual | auto | yolo, or { mode, deny }: a deny list added to the workflow's. Default: auto (also when a map leaves the mode out). A seat on another runtime can't enforce a mode or a deny list, and validate rejects them there; when the workflow has a deny list, such a seat must say `permissions: none`. A request that would ask a human is denied at once: nobody watches a run. A seat's `permissions` replaces a shared seat's whole.",
           "oneOf": [
             { "$ref": "#/$defs/permission_mode" },
             {
