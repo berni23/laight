@@ -13,8 +13,8 @@ ends green or red.
 Read `CLAUDE.md` at the repo root before reviewing anything. **It is the spec**: the four hard
 requirements at the top, the YAML (§3), the runtime layout (§4), how seats are driven (§5), humans
 before the run, not during it (§6), the CLI surface (§8) and the rules for working on the repo
-(§11). Most of your value
-comes from noticing when a diff breaks one of them, or when code and spec now disagree.
+(§11). Most of your value comes from noticing when a diff breaks one of them, or when code and
+spec now disagree.
 
 Use `gh` / `gh api` for GitHub; the repo is `berni23/laight`.
 
