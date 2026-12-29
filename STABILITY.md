@@ -54,8 +54,8 @@ and `laight done failed reason="…"`.
 
 **The commands and their arguments**: `init`, `validate [workflow…]`,
 `run <workflow> [key=value…]`, `run --from-failed <run>`, `attach [run] [seat]`,
-`abort [run] [--yes]`, `done`, `version`. `laight run` exits non-zero when the run ends red.
-A run argument is a run id or its start.
+`abort [run] [--yes]`, `done`, `version`. A run argument is a run id or its start. A
+`laight run` that follows its run in your terminal exits non-zero when the run ends red.
 
 **Secrets**: `secret "<name>"` reads the environment variable `LAIGHT_SECRET_<NAME>` (the name
 in upper case, `-` and `.` as `_`), then the OS keychain, service `laight`.
@@ -71,6 +71,8 @@ in upper case, `-` and `.` as `_`), then the OS keychain, service `laight`.
 - **Anything `laight --help` doesn't list**: hidden commands (`laight inbox`, `laight engine`,
   `laight hook`), and the environment laight sets for its own seats and hooks
   (`LAIGHT_RUN`, `LAIGHT_SEAT`, `LAIGHT_HOME`…).
+- **`laight run` without a terminal** (a script, CI): today it starts the run and returns at
+  once, with status 0, without waiting for the run to end.
 - **What laight prints**: the wording of messages, warnings and errors, and the layout of the
   engine window. Exit status is stable; text is not.
 - **How a seat is driven**: the flags laight passes to Claude Code, the settings and hooks it
