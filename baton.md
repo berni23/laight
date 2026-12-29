@@ -11,23 +11,22 @@ that.
 
 ---
 
-## Last session — 2026-12-29 (2)
+## Last session — 2026-12-29 (3)
 
-- **#48 done**, by removing the case instead of caching it: `validate` rejects a `secret`
-  whose name isn't a literal, so the preflight reads every secret and the engine never asks
-  the keychain (#94 does the rest). Tests: five cases in `TestLoadProblems`;
-  `TestEngineSeatSecretMissing` now uses a name that makes no variable name (the one case
-  the engine still looks up itself). Unit and fake-runtime tests only.
-- **#95 done** (session before): a seat's `setup:` has its own session, leftovers stopped;
-  #130 filed for an engine killed outright mid-setup.
+- **#102 done**: laight's own git commands (`init`'s root and default branch, every git call
+  in `internal/rig`) run without git's repo-local variables (`tmux.GitEnv`). The issue named
+  `laight run`'s root lookup; that no longer uses git (`spec.FindProject` walks folders), so
+  what was left was `init` and the rig's worktree commands. Tests: one per package, each
+  failing without the fix; `make check` passes. Not tried from a real git hook.
+- **#48 and #95 done** (sessions before); both ticked on #115.
 
 ---
 
 ## Do this next
 
 Work **#115** top to bottom: it is the order. All of §1 and #64 wait on the maintainer (below),
-so the next buildable items are the rest of #115 §3, the cheap "should" items: **#102 next**,
-then #111, #76, #81. A `contract` change says in its PR how v1 files stay compatible.
+so the next buildable items are the rest of #115 §3, the cheap "should" items: **#111 next**,
+then #76, #81. A `contract` change says in its PR how v1 files stay compatible.
 
 ---
 

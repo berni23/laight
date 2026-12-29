@@ -159,3 +159,15 @@ func TestEnvironDropsCallerBound(t *testing.T) {
 		t.Errorf("Environ = %v", env)
 	}
 }
+
+// laight's own git commands drop git's repo-local names and keep the rest (#102).
+func TestGitEnv(t *testing.T) {
+	in := []string{"GIT_DIR=/r/.git", "PATH=/bin", "GIT_WORK_TREE=/r", "GIT_AUTHOR_NAME=me", "CLAUDECODE=1"}
+	got := GitEnv(in)
+	if want := []string{"PATH=/bin", "GIT_AUTHOR_NAME=me", "CLAUDECODE=1"}; !slices.Equal(got, want) {
+		t.Errorf("GitEnv = %q, want %q", got, want)
+	}
+	if in[0] != "GIT_DIR=/r/.git" {
+		t.Errorf("GitEnv changed its argument: %q", in)
+	}
+}

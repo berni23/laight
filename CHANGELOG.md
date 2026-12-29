@@ -234,6 +234,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Fixed
 
+- **laight's own git commands work on your repo inside a git hook** (#102). Run from a git
+  hook or `git rebase -x`, the shell names its repo in `GIT_DIR` and `GIT_WORK_TREE`, which
+  `git -C` doesn't override: `laight init` could scaffold `.laight/` in that repo with its
+  branch as `base:`, and `laight abort` could run its worktree removal against it. They now
+  drop git's repo-local variables, as the engine and the seats already did (#100).
 - **Seats get the run's environment, and never a secret they don't use** (#93). A seat window
   starts from the environment of `laight run`, like the engine, not from laight's tmux server's
   (another shell's, when the server was up for an earlier run): a variable exported for this run

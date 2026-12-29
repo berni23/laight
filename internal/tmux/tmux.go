@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -115,7 +116,7 @@ func Environ(environ []string) map[string]string {
 	env := map[string]string{}
 	for _, kv := range environ {
 		k, v, _ := strings.Cut(kv, "=")
-		if shellName.MatchString(k) && !tmuxOwned[k] && !readOnly[k] && !callerBound[k] {
+		if shellName.MatchString(k) && !tmuxOwned[k] && !readOnly[k] && !callerBound[k] && !gitLocal[k] {
 			env[k] = v
 		}
 	}
@@ -131,16 +132,25 @@ var (
 	// The session `laight run` was started from, when it is a Claude Code session (an agent
 	// running laight): a seat holding them would take itself for its child, reach its IDE and
 	// hold its messaging token. User settings (CLAUDE_CODE_USE_BEDROCK…) are not on the list.
-	// And git's repo-local names (`git rev-parse --local-env-vars`), set inside a git hook or
-	// `rebase -x`: they would point every git command at the caller's repo, not the worktree.
 	callerBound = setOf("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_CODE_SESSION_ID",
 		"CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ATTENDED", "CLAUDE_CODE_EXECPATH",
-		"CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
-		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+		"CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN")
+	// Git's repo-local names (`git rev-parse --local-env-vars`), set inside a git hook or
+	// `rebase -x`: they would point every git command at the caller's repo, not the worktree.
+	gitLocal = setOf("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
 		"GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE",
 		"GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
 		"GIT_INTERNAL_SUPER_PREFIX", "GIT_SHALLOW_FILE", "GIT_COMMON_DIR")
 )
+
+// GitEnv returns environ minus git's repo-local variables, for laight's own git commands:
+// with GIT_DIR set, `git -C <dir>` still works on the caller's repo (#102).
+func GitEnv(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return gitLocal[k]
+	})
+}
 
 func setOf(names ...string) map[string]bool {
 	m := make(map[string]bool, len(names))
