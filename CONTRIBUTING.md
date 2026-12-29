@@ -41,9 +41,12 @@ make check      # gofmt, go vet, staticcheck, tests: what CI runs
 1. Fork, branch from `main`, keep the PR focused on one thing.
 2. `make check` passes. New behaviour has tests.
 3. User-visible changes get a line in [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
-4. Write commit messages in the imperative ("Add inbox snooze"), and say in the PR how you verified
+4. A change to anything [STABILITY.md](STABILITY.md) lists as stable (workflow fields, values
+   and defaults, templates, commands) says in the PR how existing `version: 1` files stay
+   compatible.
+5. Write commit messages in the imperative ("Add inbox snooze"), and say in the PR how you verified
    it. For anything that drives agents, that means a real run, not only unit tests.
-5. Using an AI coding agent is fine; you are responsible for what it wrote. Agents read
+6. Using an AI coding agent is fine; you are responsible for what it wrote. Agents read
    [CLAUDE.md](CLAUDE.md) / [AGENTS.md](AGENTS.md).
 
 By contributing you agree your contribution is licensed under the [Apache 2.0 licence](LICENSE)
@@ -52,5 +55,6 @@ By contributing you agree your contribution is licensed under the [Apache 2.0 li
 ## Releases
 
 Maintainers tag `vX.Y.Z` on `main`; GoReleaser publishes binaries and updates the Homebrew tap.
-Versioning follows [SemVer](https://semver.org); before 1.0, minor versions may break specs, and the
-CHANGELOG says how to migrate.
+Versioning follows [SemVer](https://semver.org). [STABILITY.md](STABILITY.md) says what a release
+may not break: a `version: 1` workflow keeps working. Before 1.0 we aim for the same; if a
+release has to break one, the CHANGELOG says so under **Breaking**, with how to migrate.

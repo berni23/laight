@@ -11,22 +11,22 @@ that.
 
 ---
 
-## Last session — 2026-12-29 (6)
+## Last session — 2026-12-29 (7)
 
-- **#110 done** (the maintainer's decisions are on the issue): the permission mode `default`
-  is `manual`; `timeouts.step` defaults to `90m` (`0s` never; `Timeouts.Step` is a pointer so
-  the two differ); `codex` is out of the `runtime` enum until M6. `next_hop.mode: end`,
-  OpenRig's routing names and every other default stay. No run was started: unit tests and
-  `laight validate` only.
-- **#81 done** (session before): the review prompts check the unattended rule.
+- **#105 drafted**: `STABILITY.md` (the promise, what is stable, what is experimental),
+  linked from the README and CONTRIBUTING, whose release note no longer says minor versions
+  may break specs. Its branch is stacked on #110's (PR #137). It describes the binary as it
+  is, so two parts follow the open calls: no `human:` yet (#64), and deny rules as Claude
+  Code's own (#106).
+- **#110 done** (same day): `manual` mode, `timeouts.step` 90m by default, no `codex` yet.
 
 ---
 
 ## Do this next
 
-Work #115 top to bottom. #110 is settled, so **#105 (STABILITY.md) can be drafted** from the
-schema as it now is; its `human:` and deny-rule parts wait on #64 and #106 (below), and so
-does #64's build. A `contract` change says in its PR how v1 files stay compatible.
+Work #115 top to bottom. §1 now waits only on the maintainer: **#64** (`human.mode`'s default)
+then its build, and **#106**; each amends `STABILITY.md` when it lands. Then §4 (ship): #112.
+A `contract` change says in its PR how v1 files stay compatible.
 
 ---
 

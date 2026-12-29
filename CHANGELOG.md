@@ -8,6 +8,11 @@ All notable changes to laight are documented here. The format follows
 
 ### Added
 
+- **[STABILITY.md](STABILITY.md)** (#105): what is stable (`version: 1` workflow files with
+  their fields, values and defaults, shared seat files, templates, `laight done`, the commands,
+  secret names) and what is experimental (the run folder, hidden commands, message wording),
+  and the promise: a file that validates under `version: 1` keeps validating and meaning the
+  same in every later 1.x release.
 - **A minimum Claude Code version, checked before the rig starts** (#111): 2.1.319. A run with
   a claude-code seat runs `claude --version` in its preflight and doesn't start on an older
   Claude Code, or when there is no `claude` on `PATH`, saying which version it found and to
